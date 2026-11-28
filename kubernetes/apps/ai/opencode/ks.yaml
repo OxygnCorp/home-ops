@@ -11,10 +11,7 @@ spec:
       app.kubernetes.io/name: *app
   components:
     - ../../../../components/kopiur/backup
-    - ../../../../components/oidc-kanidm/envoy
   dependsOn:
-    - name: kanidm
-      namespace: security
     - name: litellm
     - name: kopiur
       namespace: kopiur-system
@@ -23,13 +20,7 @@ spec:
   postBuild:
     substitute:
       APP: *app
-      APP_NAMESPACE: ai
-      DOMAIN: oxygn.dev
       KOPIUR_CAPACITY: 10Gi
-      OIDC_CALLBACK: /oauth2/callback
-      OIDC_DISPLAY_NAME: OpenCode
-      OIDC_ROUTE_NAME: opencode
-      SUBDOMAIN: opencode
   prune: true
   sourceRef:
     kind: GitRepository

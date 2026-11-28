@@ -1,11 +1,11 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json
-# Unauthenticated paths for opencode. The OIDC SecurityPolicy targets the main
-# `opencode` HTTPRoute only: every unauthenticated request it redirects mints a
-# uniquely-named OauthNonce/CodeVerifier cookie pair that accumulates in the
-# browser (never cleaned up for abandoned flows) until the callback request
-# exceeds Envoy's http2 header limit and fails with a 502. Serving health paths
-# and the favicon from this separate route stops that minting at the source.
+# Unauthenticated paths for opencode on a separate route, so the gatus probe
+# and the favicon never depend on the app's login flow. (Historically this
+# also kept them out of the OIDC SecurityPolicy, which minted a uniquely
+# named OauthNonce/CodeVerifier cookie pair on every unauthenticated request
+# that accumulated until the callback exceeded Envoy's http2 header limit
+# with a 502; that policy was removed 2026-11-28 — cf. app README.)
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
