@@ -6,18 +6,30 @@ plugin are shared by every client that connects to the same server.
 
 ## Server
 
-- External UI: `opencode.oxygn.dev` (envoy-external, Kanidm OIDC via
-  `components/oidc-kanidm/envoy`) — the v2
-  web app adds its own Basic login on top (`opencode` + `OPENCODE_SERVER_PASSWORD`)
-- Internal API: `opencode-api.oxygn.dev` (envoy-internal, no gateway policy —
-  the v2 server enforces Basic auth itself)
+- External UI: `opencode.oxygn.dev` (envoy-external, no gateway policy — the
+  v2 server's own Basic login, `opencode` + `OPENCODE_SERVER_PASSWORD`)
+- Internal API: `opencode-api.oxygn.dev` (envoy-internal, same server Basic
+  auth, for programmatic clients)
+
+Kanidm OIDC (`components/oidc-kanidm/envoy`) in front of the UI route was
+removed on 2026-11-28: the v2 web PWA's service worker intercepts the OIDC
+callback (`anomalyco/opencode#50481`), so once the gateway session expired,
+phone clients wedged behind the cached SPA shell and a silent retry loop
+until site data was cleared. OpenCode upstream only supports password /
+pairing auth for self-hosted servers; Basic sessions last 30 days, which
+outlived the 7-day OIDC refresh anyway.
+
+One-shot cleanup after the removal (Flux prunes the SecurityPolicy and the
+nested Kustomization/ConfigMap, but not provisioner-created objects): the
+Kanidm OAuth2 client `opencode` and the `kanidm-opencode-oidc` Secret in
+`ai` may linger and should be deleted manually once the reconcile settles.
 
 The server password comes from the 1Password item `opencode` (field `password`)
 via `externalsecret.yaml` → `OPENCODE_SERVER_PASSWORD`.
 
 ## Local CLI client
 
-The CLI cannot do the browser OIDC flow, so it uses the internal route. Requires
+The CLI uses the internal route. Requires
 the 1Password Desktop app with CLI integration (`op` CLI) so the password is
 never stored outside 1Password:
 
