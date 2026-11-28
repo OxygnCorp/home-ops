@@ -72,7 +72,7 @@ machine:
       # dependency (NFS, database) was down recover within a minute of it returning
       crashLoopBackOff:
         maxContainerRestartPeriod: 60s
-    image: ghcr.io/siderolabs/kubelet:v1.37.2
+    image: ghcr.io/siderolabs/kubelet:v1.37.3
     nodeIP:
       validSubnets:
         - 10.10.10.0/24
