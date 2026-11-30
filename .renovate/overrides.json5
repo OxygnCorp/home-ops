@@ -31,5 +31,20 @@
       matchPackageNames: ["docker.io/searxng/searxng"],
       versioning: "loose",
     },
+    {
+      // 0.8.1 discovery regression: from --path ./kubernetes/apps, multi-cluster
+      // discovery finds only 3 groups in CI conditions (runner, no cluster access,
+      // --supply stub): every cross-namespace dependency turns "not found" and
+      // Flate Validate (ks AND hr) fails repo-wide — already red on the 0.8.1 bump
+      // PR #6192. Local runs can pass even on 0.8.1 (a live cluster resolves the
+      // deps), so only lift this hold after a candidate release passes the CI
+      // Flate Validate check on a PR branch — not based on a local run.
+      // Lifting = raise/remove this ceiling AND bump all three pins in the same
+      // PR: repo-root .mise/config.toml, the devclaw app mise config, and the
+      // Renovate-invisible opencode-mise ConfigMap (ai/opencode/app/mise.yaml).
+      description: "Hold flate at 0.8.0 (0.8.1 breaks CI multi-cluster discovery)",
+      matchPackageNames: ["github:home-operations/flate"],
+      allowedVersions: "<= 0.8.0",
+    },
   ],
 }
