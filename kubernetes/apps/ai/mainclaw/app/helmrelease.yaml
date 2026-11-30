@@ -435,10 +435,12 @@ spec:
                   name: "{{ .Release.Name }}-secret"
             resources:
               requests:
-                cpu: 100m
-                memory: 512Mi
+                # 7d: P95 259m, P99 740m, 21% of CFS periods throttled at 4c.
+                # Request follows steady state; the cap stays above bursts.
+                cpu: 300m
+                memory: 4Gi
               limits:
-                cpu: 4000m
+                cpu: 6000m
                 # 2026-09-25 OOM (anon burst to 3.93 Gi, cgroup failcnt 3151 in 15h):
                 # steady-state grew ~2.2 Gi with 11 agents; 4Gi left no burst headroom.
                 memory: 6Gi
@@ -464,6 +466,8 @@ spec:
             resources:
               requests:
                 cpu: 10m
+                # 7d max 111Mi; don't reserve a GiB on the AI node.
+                memory: 256Mi
               limits:
                 memory: 1Gi
     defaultPodOptions:

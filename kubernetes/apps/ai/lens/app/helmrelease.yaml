@@ -80,6 +80,15 @@ spec:
       # miroir-config dans ../ks.yaml (l'agent miroir tourne bien sur k8s-3).
       storage: 20Gi
       storageClassName: miroir-slow-local
+      # 7d: P95 1.24 core / P99 2.31, max 2.51Gi. The chart default
+      # (100m/512Mi) is ~12x under observed CPU usage. Keep the 4Gi memory
+      # limit and no CPU limit: trace ingestion is bursty.
+      resources:
+        requests:
+          cpu: 1500m
+          memory: 3Gi
+        limits:
+          memory: 4Gi
     resources:
       requests:
         cpu: 100m
