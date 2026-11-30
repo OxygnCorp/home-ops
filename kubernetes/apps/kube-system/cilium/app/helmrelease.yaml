@@ -48,6 +48,12 @@ spec:
           enabled: true
       relay:
         enabled: true
+        # 7d max: 66Mi / 3m CPU per pod — a floor so the relay is never
+        # BestEffort (evictable under node pressure).
+        resources:
+          requests:
+            cpu: 20m
+            memory: 64Mi
         prometheus:
           enabled: true
           serviceMonitor:
@@ -79,6 +85,12 @@ spec:
           enabled: true
           trustCRDsExist: true
       replicas: 2
+      # Operator requests sized from 7-day metrics (event-driven, idle
+      # between reconcile/GC loops).
+      resources:
+        requests:
+          cpu: 20m
+          memory: 384Mi
       rollOutPods: true
     pmtuDiscovery:
       enabled: true
@@ -87,6 +99,15 @@ spec:
       serviceMonitor:
         enabled: true
         trustCRDsExist: true
+    # cilium-agent requests sized from 7-day metrics (mem max 729Mi).
+    # Deliberately NO limits, CPU or memory: the dataplane is
+    # cluster-critical and its memory is stable, and an OOMKilled or
+    # CFS-throttled agent is worse than a burst. Node protection relies
+    # on eviction thresholds, not on capping the CNI.
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
     rollOutCiliumPods: true
     routingMode: native
     securityContext:
