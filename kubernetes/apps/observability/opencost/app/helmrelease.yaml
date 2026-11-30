@@ -30,17 +30,34 @@ spec:
       customPricing:
         enabled: true
         createConfigmap: true
+        # Market-reference pricing (Hetzner list prices, excl. VAT, Nov 2026):
+        # models what this on-prem cluster would cost if rented from the
+        # cheapest reputable EU provider.
+        #   CPU = 59*0.5 / (12*730) = 0.003367 EUR/vCPU-h  (AX41: Ryzen 5 3600,
+        #         12 threads, EUR 59/mo, no setup fee)
+        #   RAM = 59*0.5 / (64*730) = 0.000631 EUR/GiB-h  (AX41: 64 GB DDR4)
+        #   GPU = 0.3429 - 0.1078  = 0.2351  EUR/GPU-h    (GEX45 hourly minus its
+        #         AX41-rate CPU/RAM value; cheapest Hetzner GPU offer; the listed
+        #         hourly rate is the reference - its monthly cap (~624h) and
+        #         EUR 209 setup are intentionally ignored)
+        #   storage = 3.20/1024/730 = 0.00000428 EUR/GB-h (Storage Box BX11)
+        #   egress: dedicated servers have unlimited traffic; only the 10G addon
+        #   charges ~EUR 1/TB overage -> 0.001 EUR/GB, zone/region = 0
+        #   spot* = 0 on purpose: Hetzner sells no spot capacity and no node
+        #   here is spot-labeled; not an omission.
         costModel:
-          description: AWS us-east-1 on-demand reference (m5-class compute, EBS gp3)
-          CPU: "0.048"
-          spotCPU: "0.0144"
-          RAM: "0.012"
-          spotRAM: "0.0036"
-          GPU: "0.95"
-          storage: "0.0001096"
-          zoneNetworkEgress: "0.01"
-          regionNetworkEgress: "0.01"
-          internetNetworkEgress: "0.12"
+          description: Hetzner market reference Nov 2026 (AX41 CPU/RAM 50-50 split, GEX45 GPU increment, BX11 storage), excl. VAT
+          currencyCode: "EUR"
+          CPU: "0.003367"
+          spotCPU: "0"
+          RAM: "0.000631"
+          spotRAM: "0"
+          GPU: "0.2351"
+          spotGPU: "0"
+          storage: "0.00000428"
+          zoneNetworkEgress: "0"
+          regionNetworkEgress: "0"
+          internetNetworkEgress: "0.001"
       exporter:
         resources:
           requests:
