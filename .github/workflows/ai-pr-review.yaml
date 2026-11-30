@@ -102,7 +102,7 @@ jobs:
       # performed with the scoped app token created inside the job.
       pull-requests: read
     runs-on: home-ops-runner
-    # 45 min: ci-status-check waits up to 1200s + tool loop 600s + review
+    # 45 min: ci-status-check waits up to 1200s + tool loop 900s + review
     # rounds must never exhaust the budget on slow multi-chart CI — a job
     # timeout would read as `failure` and red the gate (fail-closed on mere
     # slowness).
@@ -195,7 +195,13 @@ jobs:
           ai-smart-api-format: openai
           ai-smart-model: ${{ vars.SMART_MODEL }}
           ai-smart-api-key: ${{ secrets.LITELLM_API_KEY }}
-          allowed-source-hosts: "github.com,api.github.com,gitlab.com,registry.terraform.io,artifacthub.io,talos.dev,www.talos.dev,docs.siderolabs.com,api.osv.dev,osv.dev,nvd.nist.gov,www.cve.org"
+          # registry.npmjs.org / npmjs.com: the action settles the
+          # dependency-evidence provenance obligation ONLY from the
+          # dependency's authoritative npm registry document (action docs) —
+          # refused, the provenance row stays fail-closed unresolved.
+          # raw.githubusercontent.com: release notes / changelogs for the
+          # release-delta obligation (top blocked-source call, run 46270792943).
+          allowed-source-hosts: "github.com,api.github.com,gitlab.com,registry.terraform.io,artifacthub.io,talos.dev,www.talos.dev,docs.siderolabs.com,registry.npmjs.org,npmjs.com,raw.githubusercontent.com,api.osv.dev,osv.dev,nvd.nist.gov,www.cve.org"
           claim-falsification: "true"
           upstream-link-mode: togithub
           # Per-run LiteLLM session: groups every model call of this review in
@@ -203,7 +209,14 @@ jobs:
           # in its review fingerprint, so retries never bust the review cache.
           ai-extra-headers: |
             x-litellm-session-id: prreview-${{ github.run_id }}-${{ github.run_attempt }}
-          context-limit-mode: normal
+          # Declared context window for all three lanes (dsv41f / go-glm-5.3-flash
+          # / MiniMax-M3 all declare >= 200k input on the litellm side; 131072 is
+          # the conservative floor). Without it the native_loop conversation
+          # compacts at the undeclared-window 24000-token watermark — run
+          # 46270792943 peaked at 24439 and blunt-truncated its oldest tool
+          # receipts, the very receipts required-check validation needs. A
+          # declared window derives ~75% of it (≈98k).
+          model-context-tokens: "131072"
           ci-status-check: "true"
           # 10 min: multi-chart PRs routinely exceed 600s of CI. Beyond the
           # timeout the review proceeds WITHOUT CI evidence (the action's
@@ -213,28 +226,49 @@ jobs:
           ci-timeout-sec: "1200"
           search-url: "https://search.oxygn.dev/search"
           tool-mode: native_loop
-          # tool-max-requests / tool-max-rounds deliberately unset: since the
-          # action's v3.9 "authority" contract, required-check obligations
-          # (upstream provenance, old→new release delta, security advisories)
-          # must be discharged by admissible tool calls — the former pins
-          # (tool-max-requests: "4" / tool-max-rounds: "2") stopped the loop
-          # before they were covered (tool_stop_reason:
-          # tool-call-budget-exhausted → review_result: partial, see
-          # #6137/#6138/#6139). Unset resolves tier-aware defaults (40
-          # primary / 45 smart / 50 escalated, ceiling 50) with the built-in
-          # 6..12 low-risk envelope and obligations-settled early stop; in
-          # practice the 600s wall clock below binds long before the ceiling.
-          # Spend is also capped at $1/day on the PrReview litellm virtual
-          # key — that cap takes effect only once the Actions secret
-          # LITELLM_API_KEY is rotated from the litellm master key to the
-          # PrReview key (manual, runbook on PR #6146). Until that rotation,
-          # and whenever the cap trips, reviews fail open via
-          # on-model-failure: notice — advisory for the rest of the floating
-          # 24h window, never blocking.
-          tool-loop-wall-clock-sec: "600"
+          # Since the action's v3.9 "authority" contract, required-check
+          # obligations (upstream provenance, old→new release delta, security
+          # advisories) must be discharged by admissible tool receipts, never
+          # prose. Run 46270792943 (PR #6190) returned partial/incomplete with
+          # cause missing-source-evidence on all three rows because the
+          # receipts were structurally unreachable: gh_api / repo_contents on
+          # the upstream repo were refused (allowlist was this repo only) and
+          # the loop compacted at the 24000-token watermark (see
+          # model-context-tokens above). Hence:
+          # - tool-max-requests pinned at the 50 hard ceiling (tier default
+          #   40; the failed run stopped model-side at 29/40). No guarantee —
+          #   joryirving's run on the same tuppr bump exhausted 40/40 — but
+          #   every action-side configurable cause is now addressed (the app
+          #   token's mono-repo scope is a separate, deliberate boundary — see
+          #   the gh_api note below).
+          # - tool-max-rounds stays DELIBERATELY unset: an explicit value opts
+          #   out of the #895 request-scaled rounds (explicit caps at 2× the
+          #   value, max 12 — less than the unset 32-round scaling).
+          # - wall clock 600 → 900 (the action's hard ceiling): fetching
+          #   upstream evidence needs the room.
+          # Spend stays capped at $1/day on the PrReview litellm virtual key
+          # (the LITELLM_API_KEY rotation to that key completed 2026-11-27 —
+          # budget_exceeded 422s now name Key=PrReview). The larger
+          # conversation watermark raises per-review input spend; busy
+          # automerge days will trip the cap more often — by design.
+          # Whenever it trips, reviews fail open via
+          # on-model-failure: notice — advisory for the rest of the daily
+          # window, never blocking.
+          tool-loop-wall-clock-sec: "900"
+          tool-max-requests: "50"
           tool-max-response-bytes: "12000"
-          tool-allowed-gh-api-repos: "OxygnCorp/home-ops"
-          tool-request-timeout-sec: "15"
+          # NOTE: the job's app token is installation-scoped to THIS repo
+          # (create-github-app-token repositories: github.repository), so gh_api
+          # on upstream repos still 404s by design — upstream receipts settle
+          # through web_fetch on the allowlisted hosts above (github.com,
+          # raw.githubusercontent.com, registry.npmjs.org). The "*" only lifts
+          # the action-side restriction so any repo the token CAN see is
+          # reachable, and the action's gh_api path allowlist still applies.
+          tool-allowed-gh-api-repos: "*"
+          # 20s (the action default): the newly allowed upstream hosts (npm
+          # registry, raw.githubusercontent.com) are slower than in-repo APIs;
+          # a short timeout burns tool budget on retries.
+          tool-request-timeout-sec: "20"
           tool-enable-for-forks: "false"
           # Read-only konflate MCP tools for the native loop (advertised as
           # mcp__konflate__get_pr_summary / get_pr_diff / list_pull_requests).
