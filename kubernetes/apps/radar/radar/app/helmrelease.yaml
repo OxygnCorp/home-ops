@@ -72,10 +72,13 @@ spec:
     mcp:
       enabled: true
 
+    # 7d: P95 754m CPU, max 3.50Gi memory against a 4Gi limit. Requests were
+    # 100m/256Mi — the model was effectively unscheduled at burst time.
+    # Memory growth still needs investigation before touching the 4Gi limit.
     resources:
       requests:
-        cpu: 100m
-        memory: 256Mi
+        cpu: 900m
+        memory: 3500Mi
       limits:
         memory: 4Gi
 

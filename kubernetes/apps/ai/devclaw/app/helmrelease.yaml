@@ -484,10 +484,12 @@ spec:
                   name: "{{ .Release.Name }}-secret"
             resources:
               requests:
-                cpu: 100m
-                memory: 512Mi
+                # 7d: P95 192m, P99 606m, 19% of CFS periods throttled at 2c.
+                # Request follows steady state; keep a bounded CPU cap.
+                cpu: 250m
+                memory: 3Gi
               limits:
-                cpu: 2000m
+                cpu: 4000m
                 # Headroom for openclaw anon bursts, same rationale as mainclaw (PR #4607).
                 memory: 6Gi
 
@@ -512,6 +514,8 @@ spec:
             resources:
               requests:
                 cpu: 10m
+                # 7d max 164Mi; don't reserve a GiB on the AI node.
+                memory: 256Mi
               limits:
                 memory: 1Gi
     defaultPodOptions:

@@ -207,5 +207,8 @@ spec:
         cpu: 100m
         memory: 512Mi
       limits:
-        cpu: 500m
+        # 7d: ~39% of CFS periods throttled at 500m (scan microbursts).
+        # Cap raised to 1c, aligned with trivy-server and scan jobs. Keep a
+        # cap: a vulnerability scan must not starve other pods on the node.
+        cpu: 1000m
         memory: 1Gi

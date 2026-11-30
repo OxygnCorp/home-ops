@@ -174,15 +174,15 @@ spec:
           secretKeyRef:
             name: toolhive-todoist
             key: TODOIST_API_KEY
-    # 384Mi limit: stateful child per session + ~175Mi base (npm wrapper +
-    # supergateway node) — 256Mi left no headroom for two concurrent sessions
-    # (transient boot spikes OOMKilled this pod repeatedly, exit 137).
+    # 2026-11: OOMKilled again — 7d max was 368Mi against a 384Mi limit.
+    # Stateful child per session + ~175Mi base (npm wrapper + supergateway
+    # node); keep a real burst allowance instead of running at the ceiling.
     resources:
       requests:
-        cpu: 50m
-        memory: 128Mi
+        cpu: 200m
+        memory: 256Mi
       limits:
-        memory: 384Mi
+        memory: 1Gi
     volumeMounts:
       - name: tmp
         mountPath: /tmp
@@ -214,10 +214,12 @@ spec:
         value: /tmp
       - name: NPM_CONFIG_CACHE
         value: /tmp/.npm
+    # 7d: CPU max 671m during doc fetches (steady ~30m), memory max 251Mi.
+    # Request sized above steady state; no CPU cap so bursts stay latency-safe.
     resources:
       requests:
-        cpu: 50m
-        memory: 256Mi
+        cpu: 150m
+        memory: 384Mi
       limits:
         memory: 512Mi
     volumeMounts:
