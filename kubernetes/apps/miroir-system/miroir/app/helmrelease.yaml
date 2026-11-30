@@ -27,12 +27,12 @@ spec:
         limits:
           cpu: "4"
           memory: 512Mi
-      # node-driver-registrar sidecar: 7d max 23Mi, above the chart's
-      # 16Mi default request.
+      # node-driver-registrar sidecar: 7d max 23Mi — 32Mi leaves ~40%
+      # headroom without pinning the request at the chart's 64Mi limit.
       registrar:
         resources:
           requests:
-            memory: 64Mi
+            memory: 32Mi
     drbd:
       alExtents: 6007
       verify:
