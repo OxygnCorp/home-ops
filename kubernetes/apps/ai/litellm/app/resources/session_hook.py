@@ -17,6 +17,7 @@ The router only ever narrows the candidate list to deployments that are
 currently healthy, so this does not weaken the failover between subscriptions.
 """
 
+import os as _os
 from typing import Any
 
 from litellm.integrations.custom_logger import CustomLogger
@@ -56,3 +57,36 @@ class ServiceSessionInjector(CustomLogger):
 
 
 service_session_injector = ServiceSessionInjector()
+
+
+# Cap the cooldown derived from an upstream Retry-After header.
+#
+# OpenCode Go (and other providers) can answer a 429 with a Retry-After of
+# several days (e.g. a weekly quota reset). litellm honours that header and
+# puts the deployment in cooldown for the whole duration, which effectively
+# removes one of the two OpenCode Go subscriptions from rotation for days.
+# Cap it so a rate-limited deployment is retried within at most one hour.
+_MAX_RETRY_AFTER_SECONDS = int(_os.environ.get("LITELLM_MAX_RETRY_AFTER_SECONDS", "3600"))
+
+try:
+    import litellm.router_rust.core as _core
+
+    _original_retry_after_seconds = _core.retry_after_seconds
+
+    def _capped_retry_after_seconds(error):
+        result = _original_retry_after_seconds(error)
+        if result is None:
+            return None
+        return min(result, _MAX_RETRY_AFTER_SECONDS)
+
+    _core.retry_after_seconds = _capped_retry_after_seconds
+    _core._LONGEST_RETRY_AFTER_SECONDS = _MAX_RETRY_AFTER_SECONDS
+
+    try:
+        import litellm.router_rust.surface.health as _health
+
+        _health.retry_after_seconds = _capped_retry_after_seconds
+    except Exception:  # pragma: no cover - optional module
+        pass
+except Exception:  # pragma: no cover - best effort, never break startup
+    pass
