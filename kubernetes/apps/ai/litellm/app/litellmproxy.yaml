@@ -138,11 +138,12 @@ spec:
   # a client sends a ~200k-token prompt (router token counting + request
   # buffering). 2Gi got OOMKilled on 2026-10-25 (crash-loop while the client
   # retried against the fresh pod); 4Gi absorbs a spike on top of the plateau.
-  # Requests from 7d metrics: CPU 909m combined over 2 pods, 1.60Gi
-  # memory per pod.
+  # Requests from 7d metrics: per-pod CPU P95 42-287m across replica
+  # generations (median ~150m), combined instantaneous max 909m over 2
+  # pods — bursts ride on uncapped CPU; 1.60Gi memory per pod.
   resources:
     requests:
-      cpu: 150m
+      cpu: 200m
       memory: 2Gi
     limits:
       memory: 4Gi

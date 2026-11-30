@@ -45,11 +45,14 @@ spec:
   batchSize: 1024
   uBatchSize: 1024
   # 7d measured: max memory 1.06Gi (weights + compute buffers), P99 CPU
-  # 120m.
+  # 120m. CPU 50m is deliberately below the P99 burst: the CRD has no CPU
+  # limit field, so bursts ride on uncapped node capacity. `memory` also
+  # sets limits.memory unless memoryLimit is given → ceiling decoupled.
   resources:
     gpu: 1
     cpu: 50m
     memory: 1536Mi
+    memoryLimit: 2Gi
   extraArgs:
     - --embeddings
     - --pooling
