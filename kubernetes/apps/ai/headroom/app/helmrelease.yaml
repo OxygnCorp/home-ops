@@ -76,10 +76,11 @@ spec:
                   periodSeconds: 10
                   timeoutSeconds: 5
                   failureThreshold: 3
+            # 7d P95 357m CPU
             resources:
               requests:
-                cpu: 100m
-                memory: 1Gi
+                cpu: 450m
+                memory: 1536Mi
               limits:
                 memory: 4Gi
             securityContext:

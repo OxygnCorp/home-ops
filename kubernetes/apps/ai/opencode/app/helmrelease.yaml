@@ -219,10 +219,11 @@ spec:
                   initialDelaySeconds: 15
                   periodSeconds: 15
                   failureThreshold: 6
+            # 7d max 2.63Gi memory
             resources:
               requests:
-                cpu: 100m
-                memory: 512Mi
+                cpu: 200m
+                memory: 4Gi
               limits:
                 memory: 8Gi
     service:

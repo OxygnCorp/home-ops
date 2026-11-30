@@ -43,9 +43,12 @@ spec:
   parallelSlots: 1
   batchSize: 2048
   uBatchSize: 2048
+  # Steady 797-827Mi over 7d with the model resident → request 1Gi. The
+  # CRD carries requests only (no limit field), so no OOMKill ceiling.
   resources:
     gpu: 1
     cpu: 100m
+    memory: 1Gi
   extraArgs:
     - --rerank
     - --pooling

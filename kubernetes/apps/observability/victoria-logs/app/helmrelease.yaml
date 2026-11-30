@@ -23,6 +23,16 @@ spec:
         enabled: true
         storageClassName: miroir-slow
         size: 20Gi
+      # Must be nested under `server`: the previous top-level `resources`
+      # block was silently ignored by victoria-logs-single 0.13.x (the
+      # live pod ran with `resources: {}`). 7d max 1075Mi.
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: 500m
+          memory: 2Gi
       retentionPeriod: 14d
       route:
         enabled: true
@@ -33,10 +43,3 @@ spec:
             namespace: network
       serviceMonitor:
         enabled: true
-    resources:
-      requests:
-        cpu: 100m
-        memory: 256Mi
-      limits:
-        cpu: 500m
-        memory: 1Gi

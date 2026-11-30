@@ -44,9 +44,12 @@ spec:
   parallelSlots: 1
   batchSize: 1024
   uBatchSize: 1024
+  # 7d measured: max memory 1.06Gi (weights + compute buffers), P99 CPU
+  # 120m.
   resources:
     gpu: 1
-    cpu: 100m
+    cpu: 50m
+    memory: 1536Mi
   extraArgs:
     - --embeddings
     - --pooling

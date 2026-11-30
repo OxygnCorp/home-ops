@@ -79,6 +79,12 @@ spec:
           enabled: true
           trustCRDsExist: true
       replicas: 2
+      # Operator requests sized from 7-day metrics (event-driven, idle
+      # between reconcile/GC loops).
+      resources:
+        requests:
+          cpu: 20m
+          memory: 384Mi
       rollOutPods: true
     pmtuDiscovery:
       enabled: true
@@ -87,6 +93,12 @@ spec:
       serviceMonitor:
         enabled: true
         trustCRDsExist: true
+    # cilium-agent requests sized from 7-day metrics; no CPU limit so the
+    # dataplane can burst with cluster traffic.
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
     rollOutCiliumPods: true
     routingMode: native
     securityContext:

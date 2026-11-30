@@ -43,10 +43,11 @@ spec:
                 spec:
                   failureThreshold: 90
                   periodSeconds: 5
+            # 7d: P95 51m CPU, max 750Mi (Java heap/GC bursts)
             resources:
               requests:
-                cpu: 100m
-                memory: 256M
+                cpu: 60m
+                memory: 1Gi
               limits:
                 memory: 2Gi
                 cpu: "2"
