@@ -80,6 +80,10 @@ spec:
         cpu: 900m
         memory: 3500Mi
       limits:
+        # Pin explicitly: 2c is the chart default today, but the request now
+        # leans on this cap (45% of it) — a chart bump must not silently
+        # remove it.
+        cpu: "2"
         memory: 4Gi
 
   postRenderers:
