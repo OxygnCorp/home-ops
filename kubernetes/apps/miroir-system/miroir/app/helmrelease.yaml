@@ -21,11 +21,18 @@ spec:
       # bursts (26 staging PVCs/h): p95 ~100Mi, spikes up to 125Mi observed.
       resources:
         requests:
-          cpu: 10m
-          memory: 256Mi
+          # 7d: P95 129m / P99 195m CPU, max 146Mi RSS.
+          cpu: 150m
+          memory: 192Mi
         limits:
           cpu: "4"
           memory: 512Mi
+      # node-driver-registrar sidecar: 7d max 23Mi — 32Mi leaves ~40%
+      # headroom without pinning the request at the chart's 64Mi limit.
+      registrar:
+        resources:
+          requests:
+            memory: 32Mi
     drbd:
       alExtents: 6007
       verify:

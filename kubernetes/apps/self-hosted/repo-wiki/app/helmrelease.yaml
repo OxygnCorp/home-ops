@@ -35,8 +35,10 @@ spec:
                 "0.0.0.0:8000",
               ]
             resources:
+              # 7d: P95 CPU 171m (50m was under-requested), max 49Mi.
               requests:
-                cpu: 50m
+                cpu: 200m
+                memory: 256Mi
               limits:
                 memory: 512Mi
 

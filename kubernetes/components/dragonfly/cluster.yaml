@@ -21,6 +21,11 @@ spec:
   resources:
     requests:
       cpu: 100m
+      # 7d: max ~193Mi per replica (45-193Mi). A bare limit makes k8s
+      # default the request to the limit, so the pods reserved 768Mi;
+      # 512Mi keeps cluster-mode cache headroom. maxmemory derives from
+      # the limit below — verify it before shrinking further.
+      memory: 512Mi
     limits:
       memory: 768Mi
   topologySpreadConstraints:
