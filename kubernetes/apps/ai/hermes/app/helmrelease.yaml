@@ -141,8 +141,10 @@ spec:
               - secretRef:
                   name: hermes
             resources:
+              # 7d: P95 56m CPU, max 604Mi.
               requests:
-                cpu: 500m
+                cpu: 150m
+                memory: 1Gi
               limits:
                 memory: 2Gi
             ports:
@@ -188,8 +190,11 @@ spec:
               - --host
               - "0.0.0.0"
             resources:
+              # 7d usage sits well under the old 500m cpu request; memory
+              # request defaulted to the 1Gi limit — make it explicit.
               requests:
-                cpu: 500m
+                cpu: 150m
+                memory: 512Mi
               limits:
                 memory: 1Gi
             ports:
@@ -219,8 +224,10 @@ spec:
                 name: codeserver
                 protocol: TCP
             resources:
+              # 7d max 111Mi; without a request k8s reserved the 1Gi limit.
               requests:
                 cpu: 10m
+                memory: 256Mi
               limits:
                 memory: 1Gi
     service:

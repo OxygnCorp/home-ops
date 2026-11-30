@@ -66,9 +66,10 @@ spec:
                   periodSeconds: 10
                   failureThreshold: 30
             resources:
+              # 7d: P95 CPU 4m, max 1.39Gi — the 2c/4Gi request was unused.
               requests:
-                cpu: 2
-                memory: 4Gi
+                cpu: 500m
+                memory: 2Gi
               limits:
                 # Pas de limit CPU : on veut qu'il prenne ce qu'il peut
                 # sur le bare metal k8s-3. Mémoire bornée pour éviter
