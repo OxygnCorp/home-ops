@@ -139,7 +139,12 @@ Immediately after `self._secret = _secret()`, insert:
             self._base = str(self._profile_cfg["url"]).rstrip("/")
         if self._profile_cfg.get("secret"):
             self._secret = str(self._profile_cfg["secret"])
-        self._home = str(self._profile_cfg.get("home") or _home())
+        # Presence, not truthiness: `"home": ""` disables the env home leg for
+        # this profile; the process env belongs to whichever profile started
+        # the gateway.
+        self._home = (
+            str(self._profile_cfg["home"]) if "home" in self._profile_cfg else _home()
+        )
 ```
 
 Replace:
@@ -200,9 +205,9 @@ try:
 except ModuleNotFoundError:
     pass  # hermes' MemoryProvider import is optional outside the gateway
 d = pathlib.Path(tempfile.mkdtemp())
-(d / "memini.json").write_text(json.dumps({"namespace": "hermes-devops", "home": "devclaw"}))
+(d / "memini.json").write_text(json.dumps({"namespace": "hermes-devops", "home": ""}))
 cfg = m._load_profile_config(str(d))
-assert cfg["namespace"] == "hermes-devops" and cfg["home"] == "devclaw", cfg
+assert cfg["namespace"] == "hermes-devops" and cfg["home"] == "", cfg
 assert m._load_profile_config(None) == {}
 assert m._load_profile_config("/nonexistent") == {}
 print("ok")
@@ -510,11 +515,12 @@ data:
         timeout: 120
   # Read by the patched memini plugin from kwargs["hermes_home"]. Overrides
   # the process-wide MEMINI_NAMESPACE=hermes-foyer / MEMINI_HOME=hermes for
-  # this profile only: writes to hermes-devops, reads devclaw as a home leg.
+  # this profile only: writes to hermes-devops (the renamed devclaw namespace)
+  # and explicitly disables the inherited household home leg.
   memini.json: |
     {
       "namespace": "hermes-devops",
-      "home": "devclaw"
+      "home": ""
     }
   SOUL.md: |
     # Puchu
@@ -764,7 +770,7 @@ PR body: profile shape, memory scoping, toolchain, A2A `/devops`, no Discord yet
 
 - [ ] **Step 1: `[manual]` Create the 1Password item**
 
-Create item **`hermes-devops`** (Login/Password type is fine) with these fields, copying values from item `devclaw`:
+Confirm the 1Password item **`hermes`** (already created by the operator) contains these fields, copied from item `devclaw`:
 
 | Field | Value |
 |---|---|
@@ -807,7 +813,7 @@ spec:
         DISCORD_HOME_CHANNEL: "{{ .DISCORD_DEVOPS_CHANNEL_ID }}"
   dataFrom:
     - extract:
-        key: hermes-devops
+        key: hermes
 ```
 
 Register it: add `  - ./externalsecret-devops.yaml` to `resources` in `kustomization.yaml`.
@@ -827,7 +833,7 @@ and to `data`:
 ```yaml
     - secretKey: GH_TOKEN_DEVOPS
       remoteRef:
-        key: hermes-devops
+        key: hermes
         property: GH_TOKEN
 ```
 
@@ -1019,7 +1025,7 @@ git push
 
 - [ ] **Step 1: Repoint the GitHub MCP token before anything is archived**
 
-In `kubernetes/apps/ai/litellm/app/mcp/externalsecrets.yaml`, in the `toolhive-github` ExternalSecret, change `      key: devclaw` to `      key: hermes-devops`.
+In `kubernetes/apps/ai/litellm/app/mcp/externalsecrets.yaml`, in the `toolhive-github` ExternalSecret, change `      key: devclaw` to `      key: hermes`.
 
 (Without this, archiving the devclaw item breaks the GitHub MCP server used by every `mcp-devops` agent.)
 
@@ -1076,7 +1082,7 @@ git push
 # Flux pruned the Kustomization + kopiur schedules; the PVC is not managed by
 # the manifests, delete it explicitly once no pod references it.
 kubectl delete pvc devclaw -n ai
-# 1Password: archive item `devclaw` (after toolhive-github uses hermes-devops),
+# 1Password: archive item `devclaw` (after toolhive-github uses `hermes`),
 # and optionally delete KEY_DEVCLAW / KEY_DEVCLAW_MAIN from item `litellm`.
 # NFS: the kopiur repository data lives at /volume1/Agents/devclaw — keep it
 # through the retention window, then remove it by hand.
@@ -1114,7 +1120,7 @@ Expected: tests exit 0; the diff contains exactly the hermes/litellm/mainclaw ch
 
 1. Discord: puchu answers, threads, exec approval.
 2. A2A: `hermes-devops` card + broker call + mainclaw peer.
-3. Memory: a fact stored by puchu appears under `hermes-devops` in memini; a recall surfaces a `devclaw`-namespace memory (home leg).
+3. Memory: a fact stored by puchu appears under `hermes-devops` (the renamed namespace); a pre-migration devclaw memory is recalled; no `hermes` household memory leaks into devops recall.
 4. Toolchain: `flate`, `gh`, `yq`, `rg` run in the profile workspace; `python3`/`node` unchanged.
 5. kopiur: the next `hermes` Snapshot completes and excludes `/mise/`, `/tools/`, `profiles/devops/.env`.
 6. No `duplicate_credential` and no puchu adapter outside `devops`.
@@ -1132,7 +1138,7 @@ git commit -m "docs(specs): devclaw to hermes post-implementation notes"
 
 ## Manual steps checklist (for the operator)
 
-- [ ] Create 1Password item `hermes-devops` (Task 5).
+- [ ] Confirm 1Password item `hermes` fields (Task 5; item created).
 - [ ] Park devclaw (suspend + scale 0) before PR C merges.
 - [ ] Pod `exec` validations (PATH, toolchain, `.env` mode, `gh auth`).
 - [ ] A2A roundtrip through `http://litellm.ai:4000/a2a/hermes-devops`.

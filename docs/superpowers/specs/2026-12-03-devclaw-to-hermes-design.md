@@ -14,7 +14,7 @@ Replace the dedicated `devclaw` gateway (OpenClaw, single Discord devops channel
 - **Per-profile isolation is the point**: each profile resolves its own config, provider key, platform credentials, sessions, and memory namespace. No credential is shared between profiles.
 - **Full decommission** of devclaw: manifests, LiteLLM keys, A2A registry entry, mainclaw peer, `devclaw.oxygn.dev` / `devclaw-code.oxygn.dev` routes, PVC, kopiur schedule, 1Password item (archived), repo-wide references.
 - **Reduced toolchain only**: tools without an MCP equivalent — `flate`, `kustomize`, `kubeconform`, `helm`, `helmfile`, `gh`, `yq`, `jq`, `rg`. No `talosctl`, `cilium-cli`, `hubble`, `flux`, `kubectl`, `op`, `vals`: those are covered by the `mcp-devops` MCP servers (radar/flux/talos/github/grafana).
-- **Memory**: devops writes to memini namespace `hermes-devops`, with the old `devclaw` namespace as a read-only **home** leg (same shape as foyer: `MEMINI_NAMESPACE` write / `MEMINI_HOME` read).
+- **Memory**: the existing `devclaw` namespace is **renamed to `hermes-devops`** in memini, so the devops profile owns the same memories with no migration and **no home leg**. The profile config explicitly disables the inherited `MEMINI_HOME=hermes` (household memories must not leak into DevOps recall).
 - **Agent-side OTel dropped**: devclaw pushed traces to Lens through `diagnostics-otel`. Hermes has no documented equivalent; every LLM call is already traced at LiteLLM (Lens), and MCP tool calls are traced server-side. No replacement.
 - **Non-goals**: per-profile webapp/dashboard/code-server surfaces (`/p/<profile>/` exists upstream but is not required), migrating devclaw conversation history (Discord threads are ephemeral; durable knowledge is in memini), Brave/browser/file-transfer plugins (Hermes web tools + MCP replace them), Discord multi-guild or multi-channel routing.
 
@@ -92,10 +92,10 @@ Rationale for the separate Secret + file (not the shared `hermes` Secret): putti
 ### `profiles/devops/memini.json` (new ConfigMap `hermes-devops-profile`, key `memini.json`)
 
 ```json
-{ "namespace": "hermes-devops", "home": "devclaw" }
+{ "namespace": "hermes-devops", "home": "" }
 ```
 
-Read by the patched plugin from `kwargs["hermes_home"]` (see P0/S2). It overrides the process-wide `MEMINI_NAMESPACE=hermes-foyer` / `MEMINI_HOME=hermes` for this profile only; `foyer` and `default` keep the env defaults (no behavior change).
+Read by the patched plugin from `kwargs["hermes_home"]` (see P0/S2). It overrides the process-wide `MEMINI_NAMESPACE=hermes-foyer` / `MEMINI_HOME=hermes` for this profile only; `foyer` and `default` keep the env defaults (no behavior change). `home` is overridden **by key presence**, not truthiness, so `""` means "no home leg" — the operator renames `devclaw` → `hermes-devops` server-side, which is why the profile needs no read-only leg at all.
 
 ### `profiles/devops/SOUL.md` (new ConfigMap `hermes-devops-profile`, key `SOUL.md`)
 
@@ -142,7 +142,7 @@ Root config (`hermes-config`) gains, next to `foyer`:
 | `app/mise/config.toml` (new) + `app/kustomization.yaml` | Tool pins + `configMapGenerator` (`hermes-mise`, `hermes-devops-profile`), `generatorOptions.disableNameSuffixHash: true`. |
 | `app/helmrelease.yaml` | `init` container: create `/opt/data/profiles/devops`, envsubst `config.yaml` (restricted to `${LITELLM_API_KEY_DEVOPS}`), install `memini.json`, write `.env` when `/devops-secret` is mounted, chown 10000. New `install-tools` init container (hermes image, toolchain). Volumes `hermes-devops-profile` (→ `/tmp/devops-profile`), `hermes-mise` (→ `/etc/mise/config.toml`), `hermes-devops` Secret (→ `/devops-secret`). App env: `A2A_TRUSTED_PEERS` += `litellm-devops`, `PATH` prepend. Resources: keep requests, raise app memory limit to 3Gi (toolchain + third profile headroom) and note the P95 basis. |
 | `app/externalsecret.yaml` | `LITELLM_API_KEY_DEVOPS: "{{ .KEY_HERMES_DEVOPS }}"`, `A2A_PEER_TOKENS` += `,litellm-devops:{{ .KEY_HERMES_DEVOPS }}`; data entry `KEY_HERMES_DEVOPS ← litellm/LITELLM_API_KEY_HERMES_DEVOPS`. |
-| `app/externalsecret-devops.yaml` (new) | ExternalSecret `hermes-devops` → Secret `hermes-devops`: `DISCORD_BOT_TOKEN`, `DISCORD_ALLOWED_USERS` (from `DISCORD_MATT_USER_ID`), `DISCORD_ALLOWED_CHANNELS` + `DISCORD_HOME_CHANNEL` (from `DISCORD_DEVOPS_CHANNEL_ID`), `GH_TOKEN`, from item `hermes-devops`. |
+| `app/externalsecret-devops.yaml` (new) | ExternalSecret `hermes-devops` → Secret `hermes-devops`: `DISCORD_BOT_TOKEN`, `DISCORD_ALLOWED_USERS` (from `DISCORD_MATT_USER_ID`), `DISCORD_ALLOWED_CHANNELS` + `DISCORD_HOME_CHANNEL` (from `DISCORD_DEVOPS_CHANNEL_ID`), from 1Password item `hermes`. |
 | `app/kopiaignore.yaml` | Add `/mise/`, `/tools/`, `/profiles/devops/.env`. |
 | `README.md` | Document the three profiles, the devops profile (Discord bot puchu, memory namespaces, toolchain, MCP team), and the multiplex rules (one credential per profile; never put bot tokens in the shared Secret). |
 
@@ -154,7 +154,7 @@ Root config (`hermes-config`) gains, next to `foyer`:
 | `app/virtualkeys/devclaw.yaml`, `devclaw-main.yaml` | Delete (and remove from `virtualkeys/kustomization.yaml`). |
 | `app/litellmproxy.yaml` | `agents`: remove `devclaw-main`, add `hermes-devops` (`url: http://hermes-app.ai.svc.cluster.local:9900/devops`, `api_key: os.environ/A2A_HERMES_DEVOPS`). `environment`: replace `A2A_DEVCLAW_MAIN` with `A2A_HERMES_DEVOPS`. `user_url_allowed_hosts`: drop `devclaw.ai.svc.cluster.local:18789`. |
 | `app/externalsecret.yaml` | Replace `A2A_DEVCLAW_MAIN` mapping with `A2A_HERMES_DEVOPS: "{{ .LITELLM_API_KEY_HERMES_DEVOPS }}"`. |
-| `app/mcp/externalsecrets.yaml` | `toolhive-github`: `key: devclaw` → `key: hermes-devops` (same `GH_TOKEN`). **Do this before archiving the devclaw item.** |
+| `app/mcp/externalsecrets.yaml` | `toolhive-github`: `key: devclaw` → `key: hermes` (same `GH_TOKEN`). **Do this before archiving the devclaw item.** |
 | `app/virtualkeys/README.md`, `app/README.md` | Update key list, agent registry, team `mcp-devops` note. |
 
 ### mainclaw
@@ -172,7 +172,7 @@ Root config (`hermes-config`) gains, next to `foyer`:
 
 ### 1Password (manual, not GitOps)
 
-New item **`hermes-devops`** (copy values from `devclaw`):
+New item **`hermes`** (already created by the operator; values copied from `devclaw`):
 `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_DEVOPS_CHANNEL_ID`, `DISCORD_MATT_USER_ID`, `GH_TOKEN`. No `OPENCLAW_GATEWAY_TOKEN` (Hermes inbound A2A authenticates with the LiteLLM key), no `BRAVE_API_KEY`.
 
 Field names are kept identical to the devclaw item so the ExternalSecret template reads naturally and the migration is a copy, not a re-key.
@@ -190,12 +190,12 @@ Field names are kept identical to the devclaw item so the ExternalSecret templat
 
 1. **PR 1** — add `hermes-devops` virtual key + PushSecret. Merge, wait for `LITELLM_API_KEY_HERMES_DEVOPS` to appear in the `litellm` 1Password item (`PushSecret` status `Synced`).
 2. **PR 2** — hermes: multiplex `true`, devops ConfigMap, mise/toolchain, init wiring, ExternalSecret additions, kopiaignore, README; memini plugin SHA bump.
-3. Validate: hermes pod Ready; `default` and `foyer` unchanged (webapp + A2A roundtrip); devops card reachable at `/devops`; `flate`, `gh`, `yq` run from `/opt/data/workspace-devops`; memini writes land in `hermes-devops` and reads still surface `devclaw` memories; no Discord adapter for devops yet (no token).
+3. Validate: hermes pod Ready; `default` and `foyer` unchanged (webapp + A2A roundtrip); devops card reachable at `/devops`; `flate`, `gh`, `yq` run from `/opt/data/workspace-devops`; memini writes land in the renamed `hermes-devops` namespace and pre-migration devclaw memories are still recalled; no `hermes` (household) memories in devops recall; no Discord adapter for devops yet (no token).
 4. Rollback: revert PR 2; the key from PR 1 is inert.
 
 ### P2 — Discord cutover (PR 3)
 
-1. Manual: create 1Password item `hermes-devops`; wait for ExternalSecret `hermes-devops` to sync.
+1. Manual: 1Password item `hermes` exists; wait for ExternalSecret `hermes-devops` to sync.
 2. Live: `flux suspend ks devclaw` (or scale the deployment to 0) **before** merging — devclaw must stop polling puchu first.
 3. **PR 3** — hermes: ExternalSecret `hermes-devops`, secret volume, init `.env` generation, kopiaignore `/profiles/devops/.env`.
 4. Validate: puchu answers in the devops channel as the `devops` profile (`hermes gateway status`, logs show the devops adapter, no `duplicate_credential`); exec approval roundtrip; thread creation; `default`/`foyer` Discord adapters unaffected; no puchu token in the pod's process env as seen by the default profile.
@@ -227,7 +227,7 @@ Field names are kept identical to the devclaw item so the ExternalSecret templat
 | `MEMINI_NAMESPACE` process env leaks into the devops profile | Patch precedence + `memini.json` per profile; validation queries the server for the `hermes-devops` namespace. |
 | Toolchain shadows the image runtime (Node incident #5980) | Explicit nine-tool symlink dir, `MISE_DISABLE_TOOLS=node`, no shim dir on `PATH`, S3 check that `python3`/`node` are untouched. |
 | PVC at 10Gi too tight | Check `df` before P1; free space by pruning old caches; contingency = expand the PVC (miroir-slow) or drop `helmfile` (not needed for `flate`). |
-| `toolhive-github` loses its token when the devclaw item is archived | Repoint to `hermes-devops` in the same PR that precedes archiving; validate the MCP server after. |
+| `toolhive-github` loses its token when the devclaw item is archived | Repoint to `hermes` in the same PR that precedes archiving; validate the MCP server after. |
 | Third profile increases memory pressure | Requests unchanged; limit 3Gi with a post-deploy `kubectl top` check; delegation runs in-process. |
 | Reloader restarts on every secret sync | Accepted (already the case); `refreshInterval: 1h` and no forced syncs. |
 
