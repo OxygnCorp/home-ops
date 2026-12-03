@@ -95,12 +95,6 @@
             "cache_prompt": true
           }
         },
-        "litellm/beam-free": {
-          "alias": "beam-free",
-          "params": {
-            "cache_prompt": true
-          }
-        },
         "litellm/go-kimi-k3.1-pro": {
           "alias": "kimi-k3.1-pro",
           "params": {
@@ -183,7 +177,6 @@
       "modelPolicy": {
         "allow": [
           "litellm/dsv41f",
-          "litellm/beam-free",
           "litellm/go-glm-5.3-flash",
           "litellm/go-minimax-m3",
           "litellm/go-kimi-k3.1-pro",
@@ -1338,22 +1331,6 @@
             },
             "contextWindow": 1000000,
             "maxTokens": 384000
-          },
-          {
-            "id": "beam-free",
-            "name": "OpenCode Go Beam Free",
-            "reasoning": true,
-            "input": [
-              "text"
-            ],
-            "cost": {
-              "input": 0,
-              "output": 0,
-              "cacheRead": 0,
-              "cacheWrite": 0
-            },
-            "contextWindow": 1048576,
-            "maxTokens": 131072
           },
           {
             "id": "go-minimax-m3",

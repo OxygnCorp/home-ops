@@ -36,8 +36,6 @@ resources:
   - ./dsv41f-nothink-agnes.yaml
   - ./go-claude-haiku-5-5.yaml
   - ./go-claude-haiku-5-5-agnes.yaml
-  - ./beam-free.yaml
-  - ./beam-free-agnes.yaml
   - ./go-glm-5.3.yaml
   - ./go-glm-5.3-agnes.yaml
   - ./go-gpt-6-luna.yaml
@@ -79,8 +77,6 @@ resources:
   - ./hy3-agnes.yaml
   - ./hy4.yaml
   - ./hy4-agnes.yaml
-  - ./hy4-flash-free.yaml
-  - ./hy4-flash-free-agnes.yaml
   - ./longcat-2.5.yaml
   - ./longcat-2.5-agnes.yaml
   - ./qwen4-max.yaml
