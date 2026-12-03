@@ -83,8 +83,9 @@ DISCORD_REQUIRE_MENTION=true
 DISCORD_AUTO_THREAD=true
 DISCORD_ALLOW_BOTS=none
 DISCORD_REPLY_TO_MODE=first
-GH_TOKEN=<GH_TOKEN>
 ```
+
+`GH_TOKEN` is **not** in the profile `.env`: it is a GitHub credential with no adapter semantics, so it goes into the shared `hermes` Secret (process env) where `gh` picks it up regardless of which profile's shell runs it.
 
 Rationale for the separate Secret + file (not the shared `hermes` Secret): putting `DISCORD_BOT_TOKEN` in the **process env** would expose it to the `default` profile's resolver and invite the duplicate-credential parking. The profile `.env` is the documented per-profile secret scope.
 
