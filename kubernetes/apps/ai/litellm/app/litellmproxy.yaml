@@ -211,23 +211,30 @@ spec:
     optional_pre_call_checks:
       - session_affinity
     # Two-tier fallback policy: tier 1 is implicit (each group's matt/agnes
-    # pair load-balances and retries within the group itself), tier 2 is the
-    # free tier below, applied to every group without an explicit entry in
-    # `fallbacks` — one list to maintain, new groups covered automatically.
-    # The free groups themselves inherit it too, so one free model hands over
-    # to the other.
+    # pair load-balances and retries within the group itself), tier 2 is applied
+    # to every group without an explicit entry in `fallbacks` — one list to
+    # maintain, new groups covered automatically.
     #
-    # Ordered: hy4-flash-free first (vision-capable + prompt caching, $0 on
-    # the Go plan), then beam-free (text-only, 1M/131k) when it fails or is in
-    # cooldown. Both are free only for a limited time: add, drop or reorder a
-    # line here rather than in one entry per model group.
+    # One paid net: dsv41f (DeepSeek V4.1 Flash, vision-capable, 1M/384k,
+    # 43 300 req/5h on the plan). The free pair that used to sit here
+    # (hy4-flash-free, beam-free) was retired upstream — hy4-flash-free now 400s
+    # with "isn't included in OpenCode Go" and beam-free with "deprecated, use
+    # beam-contributor" — so the chain ended in two 400s and every failover
+    # paged LiteLLMFallbackChainExhausted.
     default_fallbacks:
-      - hy4-flash-free
-      - beam-free
+      - dsv41f
     # Embeddings and rerank are not chat and must never fall back to a chat
     # model: a keyed entry with an empty chain wins over `default_fallbacks`
     # (router-core `regular_targets` short-circuits on `Some([])`). Keep both.
+    #
+    # `dsv41f` gets the same empty chain because it *is* the net: without the
+    # entry the default chain points the group at itself, and LiteLLM has no
+    # loop guard — the self-hop only re-enters a group whose deployments are
+    # already benched (retrying one the moment its cooldown expires). Its
+    # matt/agnes pair is the last line of defence; a cross-group net here would
+    # just bounce against `go-glm-5.3`, which already falls back to it.
     fallbacks:
+      - dsv41f: []
       - qwen3-embedding-0.6b: []
       - qwen3-reranker-0.6b: []
   litellmSettings:

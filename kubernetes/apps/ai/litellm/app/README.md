@@ -16,13 +16,30 @@ Two operator CRs drive the cluster (`litellm.home-operations.com/v1alpha1`):
 
 ## Model fallbacks
 
-Chat model groups share one free tier via `routerSettings.default_fallbacks` in
-`litellmproxy.yaml`: `hy4-flash-free` first (vision + prompt caching), then
-`beam-free`. Add, drop or reorder a line there to follow the free-model churn,
-instead of editing one fallback per model group. The `fallbacks` key only pins
-the embedding/rerank groups (`qwen3-embedding-0.6b`, `qwen3-reranker-0.6b`) to
-an empty chain: an explicit empty list wins over `default_fallbacks` in the
-router, so a failed embedding or rerank never lands on a chat model.
+Chat model groups share one fallback target via
+`routerSettings.default_fallbacks` in `litellmproxy.yaml`: `dsv41f`
+(DeepSeek V4.1 Flash, vision + prompt caching, 43 300 req/5h on the plan).
+Add, drop or reorder a line there to follow upstream model churn, instead of
+editing one fallback per model group.
+
+The `fallbacks` key pins three groups to an explicit empty chain: the
+embedding/rerank groups (`qwen3-embedding-0.6b`, `qwen3-reranker-0.6b`), which
+must never land on a chat model, and `dsv41f` itself, which is the net. An
+explicit empty list wins over `default_fallbacks` in the router, so those
+groups end their chain there — and it keeps `dsv41f` from falling back to
+itself (LiteLLM has no loop guard).
+
+Failover is not free: `dsv41f` bills $0.15/M input and $0.6/M output
+($0.003/M cached input), doubled on weekdays 01:00–04:00 and 06:00–10:00 UTC
+(peak hours). A request that used to land on a $0 model now bills at those
+rates.
+
+OpenCode Go retired `hy4-flash-free` (400 "isn't included in OpenCode Go") and
+deprecated `beam-free` in favour of `beam-contributor` (400 "deprecated").
+Keeping either in the chain turned every failover into an exhausted chain and
+paged `LiteLLMFallbackChainExhausted`. If a free net is wanted again, add
+`beam-contributor` as a LiteLLMModel first — it is free but text-only, so do
+not put it in front of vision traffic.
 
 ## Admin UI SSO (Kanidm)
 

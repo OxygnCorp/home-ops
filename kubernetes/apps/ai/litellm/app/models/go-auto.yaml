@@ -10,17 +10,21 @@ spec:
     # Virtual group: no upstream call of its own. litellm classifies the
     # request, then routes it to one of the OpenCode Go groups below as if the
     # client had asked for that group directly (deployment selection, cooldowns
-    # and the free-tier `default_fallbacks` chain still apply).
+    # and the `default_fallbacks` chain still apply).
     model: auto_router/complexity_router
     dropParams: true
     additional:
       complexity_router_config:
         tiers:
-          # Free tier: the Go subscription bills nothing for hy4-flash-free,
-          # so small talk and one-shot lookups cost no quota at all.
-          SIMPLE: hy4-flash-free
-          # Everyday workhorse: DeepSeek V4.1 Flash is the cheapest paid model
-          # per request allowance on the plan (43 300 req/5h).
+          # No free tier any more: OpenCode Go retired hy4-flash-free (400
+          # "isn't included in OpenCode Go") and beam-free (400 "deprecated"),
+          # so SIMPLE falls back to the everyday workhorse below instead of a
+          # dead deployment. Vision still works: modality_routing re-selects a
+          # vision-capable tier, and dsv41f is one.
+          SIMPLE: dsv41f
+          # Everyday workhorse (also the last-resort `default_fallbacks`
+          # target): DeepSeek V4.1 Flash is the cheapest paid model per request
+          # allowance on the plan (43 300 req/5h).
           MEDIUM: dsv41f
           # Both heavy tiers resolve to GLM-5.3 for now: its $200 monthly
           # allowance per subscription is the largest on the plan. Kimi K3.1
@@ -48,13 +52,14 @@ spec:
       complexity_router_default_model: dsv41f
   info:
     mode: chat
-    # Lowest common denominator across the tiers, so clients never assume more
-    # than the group can honour: dsv41f 1M/384k, go-glm-5.3 1M/131k,
-    # hy4-flash-free 1M/65k.
+    # Context is the lowest common denominator across the tiers, so clients
+    # never assume more than the group can honour: dsv41f 1M/384k,
+    # go-glm-5.3 1M/131k. Output stays a deliberately conservative 65k even
+    # though the smallest tier output is now 131k (go-glm-5.3).
     maxInputTokens: 1000000
     maxOutputTokens: 65536
     supportsFunctionCalling: true
-    # True for the group: dsv41f and hy4-flash-free see images, and
-    # `modality_routing` keeps image requests away from go-glm-5.3.
+    # True for the group: dsv41f sees images, and `modality_routing` keeps
+    # image requests away from the text-only go-glm-5.3.
     supportsVision: true
     supportsPromptCaching: true

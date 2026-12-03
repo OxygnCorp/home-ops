@@ -9,7 +9,7 @@ gateway LiteLLM. Trois fonctions :
   des critères et produit des findings groupés avec preuve.
 - **Model optimizations** : comparaison de modèles en Live / Shadow / Offline
   (qualité par juge LLM, coût, latence) — utilisable pour arbitrer entre les
-  groupes OpenCode Go et valider le fallback `beam-free`.
+  groupes OpenCode Go et valider le fallback `dsv41f`.
 
 Déployé dans le namespace `ai`, à côté de `litellm`. Le chart embarque son
 propre ClickHouse (StatefulSet + PVC local, rétention 14 j).
