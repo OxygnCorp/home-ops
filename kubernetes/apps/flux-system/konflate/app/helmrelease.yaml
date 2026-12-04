@@ -50,9 +50,10 @@ spec:
           sectionName: https
       hostnames:
         - konflate.oxygn.dev
-    persistence:
-      enabled: true
-      size: 5Gi
+    # No persistence: konflate 0.7.0 no longer prunes flate's OCI cache
+    # (flate only exposes the sweep through the `flate cache gc` CLI), so a
+    # persistent volume fills at ~825MB/day and konflate fails to render.
+    # Run the cache in an emptyDir instead, like bjw-s and eleboucher do.
     monitoring:
       serviceMonitor:
         enabled: true
@@ -60,5 +61,10 @@ spec:
       requests:
         cpu: 200m
         memory: 512Mi
+        ephemeral-storage: 1Gi
       limits:
         memory: 2Gi
+        # Node-level guard: emptyDir, the /tmp clone and logs all count here.
+        # Hitting it evicts the pod, which also resets the cache (~825MB/day
+        # measured, so ~7 days of headroom at 6Gi).
+        ephemeral-storage: 6Gi
