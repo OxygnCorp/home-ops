@@ -61,5 +61,10 @@ spec:
       requests:
         cpu: 200m
         memory: 512Mi
+        ephemeral-storage: 1Gi
       limits:
         memory: 2Gi
+        # Node-level guard: emptyDir, the /tmp clone and logs all count here.
+        # Hitting it evicts the pod, which also resets the cache (~825MB/day
+        # measured, so ~7 days of headroom at 6Gi).
+        ephemeral-storage: 6Gi
