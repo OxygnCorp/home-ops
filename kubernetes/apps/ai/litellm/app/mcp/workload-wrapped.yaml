@@ -35,7 +35,7 @@ spec:
   workload:
     # Digest pin verified against Docker Hub tag `node:26-alpine`
     # (multi-arch index, tag last updated 2026-11-11).
-    image: docker.io/library/node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f
+    image: docker.io/library/node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
     port: 8000
     command:
       - sh
@@ -100,7 +100,7 @@ spec:
   proxyRef: litellm
   transport: http
   workload:
-    image: docker.io/library/node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f
+    image: docker.io/library/node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
     port: 8010
     command:
       - sh
@@ -152,7 +152,7 @@ spec:
     disallowed_tools:
       - get-overview
   workload:
-    image: docker.io/library/node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f
+    image: docker.io/library/node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
     port: 8020
     command:
       - sh
@@ -200,7 +200,7 @@ spec:
   proxyRef: litellm
   transport: http
   workload:
-    image: docker.io/library/node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f
+    image: docker.io/library/node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
     port: 8030
     command:
       - sh
