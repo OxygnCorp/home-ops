@@ -50,9 +50,10 @@ spec:
           sectionName: https
       hostnames:
         - konflate.oxygn.dev
-    persistence:
-      enabled: true
-      size: 5Gi
+    # No persistence: konflate 0.7.0 no longer prunes flate's OCI cache
+    # (flate only exposes the sweep through the `flate cache gc` CLI), so a
+    # persistent volume fills at ~825MB/day and konflate fails to render.
+    # Run the cache in an emptyDir instead, like bjw-s and eleboucher do.
     monitoring:
       serviceMonitor:
         enabled: true
