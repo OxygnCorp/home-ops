@@ -169,7 +169,7 @@ jobs:
 
       - name: Analyze PR with reusable AI reviewer
         id: analyze
-        uses: misospace/pr-reviewer-action@0b6f37ba90268c06f7c6d3bb48488080c0a78b4a # v3.11.0
+        uses: misospace/pr-reviewer-action@c6d9bf6a6e2a3946c57cb726fdf0ed4d2889df6e # v3.11.1
         env:
           # konflate's read-only MCP endpoint — the konflate evidence provider
           # fetches the rendered (post-kustomize/Helm) Flux diff for this PR.
