@@ -76,9 +76,11 @@ spec:
                 # Install the memini memory-provider plugin from the upstream
                 # standalone mirror eleboucher/memini-hermes. Pinned to a
                 # commit, guarded by a .ref marker so normal restarts stay
-                # offline and it only refetches when the pin changes. The
-                # mirror is untagged, so bump this SHA by hand.
-                MEMINI_PLUGIN_REF=ad5e12b3ade70e0afaa011513aa97920d2b66b46
+                # offline and it only refetches when the pin changes.
+                # The mirror is untagged, so Renovate tracks the HEAD digest
+                # of `main` (manager in .renovate/customManagers.json5).
+                # renovate: memini-hermes git-refs
+                MEMINI_PLUGIN_REF=e25a5053f9f713db3768e66eb74034fc1d6952a3
                 PLUGIN_DIR=/opt/data/plugins/memini
                 if [ "$(cat "$PLUGIN_DIR/.ref" 2>/dev/null)" != "$MEMINI_PLUGIN_REF" ]; then
                   BASE="https://raw.githubusercontent.com/eleboucher/memini-hermes/$MEMINI_PLUGIN_REF"
