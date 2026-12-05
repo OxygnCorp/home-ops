@@ -139,6 +139,27 @@
       ],
       datasourceTemplate: "npm",
     },
+    {
+      customType: "regex",
+      description: "Track the memini Hermes plugin mirror commit (untagged repo, pin by HEAD digest of main)",
+      managerFilePatterns: [
+        "/\\.yaml(?:\\.j2)?$/",
+      ],
+      matchStrings: [
+        // # renovate: memini-hermes git-refs
+        // MEMINI_PLUGIN_REF=e25a5053f9f713db3768e66eb74034fc1d6952a3
+        // The mirror publishes no tags, so the only bumpable reference is the
+        // commit SHA itself: git-refs resolves `main` to a HEAD digest and
+        // rewrites the captured currentDigest in place. Keep the marker bare
+        // (no `datasource=`): the annotated-deps manager would otherwise
+        // capture the SHA as a currentValue and emit a bogus second dep.
+        "renovate:\\s*memini-hermes\\s+git-refs\\n\\s*MEMINI_PLUGIN_REF=(?<currentDigest>[a-f0-9]{40})\\b",
+      ],
+      depNameTemplate: "eleboucher/memini-hermes",
+      packageNameTemplate: "https://github.com/eleboucher/memini-hermes",
+      currentValueTemplate: "main",
+      datasourceTemplate: "git-refs",
+    },
   ],
   packageRules: [
     {
