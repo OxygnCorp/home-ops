@@ -244,7 +244,7 @@ spec:
           app:
             image:
               repository: ghcr.io/openclaw/openclaw
-              tag: 2026.12.2@sha256:f9b7242693175e4f78ebc2e2a8d531ab774b8e1ec8acdd0859c4c9b166ff90f4
+              tag: 2026.12.3@sha256:616206e47b0fece695b883035b9720ac990a33e17d8df9f9aa9d0fbeaf82b45c
             # The gateway only listens on 18789 after a slow doctor/migration
             # phase (~8 min); keep the pod NotReady until then so Envoy does
             # not route to a dead upstream during rollouts
