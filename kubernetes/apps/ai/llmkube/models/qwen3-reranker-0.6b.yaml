@@ -24,7 +24,7 @@ metadata:
 spec:
   modelRef: qwen3-reranker-0.6b
   runtime: llamacpp
-  image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:28dc78949ab1225a10907b7f6642bf95628e11af7302c91eb502344a288190fa
+  image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:11c886c5452c042f455f1c9d4688c931ed6ef4ececfd910c66811cae43cee8b1
   runtimeClassName: nvidia
   replicas: 1
   nodeSelector:
