@@ -202,9 +202,13 @@ spec:
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMMCPServer
 metadata:
-  name: kubernetes
+  # NOT `kubernetes`: the operator names the workload's Service after the CR,
+  # so a Service `kubernetes` in `ai` hijacks the in-cluster DNS name for
+  # every pod in the namespace (observed: the server dialled its own Service
+  # IP:8000 instead of the API server).
+  name: kubectl
 spec:
-  alias: kubernetes
+  alias: kubectl
   proxyRef: litellm
   transport: http
   workload:
