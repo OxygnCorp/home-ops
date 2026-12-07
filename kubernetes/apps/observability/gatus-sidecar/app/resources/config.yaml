@@ -1,4 +1,14 @@
 ---
+# No allowed-subjects: every Kanidm user in the users group can view the
+# status page. The scope map on the Kanidm client remains the access boundary.
+security:
+  oidc:
+    issuer-url: https://idm.oxygn.dev/oauth2/openid/gatus
+    redirect-url: https://status.oxygn.dev/authorization-code/callback
+    client-id: ${GATUS_OIDC_CLIENT_ID}
+    client-secret: ${GATUS_OIDC_CLIENT_SECRET}
+    scopes:
+      - openid
 connectivity:
   checker:
     target: 1.1.1.1:53

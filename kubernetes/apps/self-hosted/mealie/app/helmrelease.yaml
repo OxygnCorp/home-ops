@@ -31,6 +31,9 @@ spec:
               PGID: 100
               DEFAULT_EMAIL: "postmaster@oxygn.dev"
               ALLOW_SIGNUP: false
+              # External users keep their local Mealie accounts; SSO is
+              # additive for Kanidm users, not a replacement for local login.
+              ALLOW_PASSWORD_LOGIN: "true"
               API_PORT: &port 9000
               AUTO_BACKUP_ENABLED: false
               BASE_URL: https://mealie.oxygn.dev
@@ -40,6 +43,19 @@ spec:
               SMTP_AUTH_STRATEGY: none
               SMTP_FROM_EMAIL: mealie@oxygn.dev
               TOKEN_TIME: 720
+              # Any Kanidm user in the users group can self-provision a
+              # Mealie account. Set OIDC_USER_GROUP to narrow this if needed.
+              OIDC_AUTH_ENABLED: "true"
+              OIDC_AUTO_REDIRECT: "false"
+              OIDC_CONFIGURATION_URL: https://idm.oxygn.dev/oauth2/openid/mealie/.well-known/openid-configuration
+              OIDC_ADMIN_GROUP: admins@idm.oxygn.dev
+              OIDC_GROUPS_CLAIM: groups
+              OIDC_PROVIDER_NAME: Kanidm
+              OIDC_REMEMBER_ME: "true"
+              OIDC_SIGNUP_ENABLED: "true"
+            envFrom:
+              - secretRef:
+                  name: kanidm-mealie-oidc
             resources:
               requests:
                 cpu: 10m
