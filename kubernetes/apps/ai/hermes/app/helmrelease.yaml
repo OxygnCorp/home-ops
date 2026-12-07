@@ -190,6 +190,13 @@ spec:
                 memory: 1Gi
     service:
       app:
+        # app-template only appends the service identifier while the release
+        # owns more than one service. Retiring the dashboard (#6378) took
+        # `service` from 2 entries down to 1, so Helm renamed
+        # Service/hermes-app to Service/hermes and every A2A reference broke
+        # (A2A_PUBLIC_URL, LiteLLM's agent cards and URL allowlist). Pin the
+        # name so the A2A DNS contract no longer depends on the service count.
+        forceRename: hermes-app
         controller: hermes
         ports:
           http:
