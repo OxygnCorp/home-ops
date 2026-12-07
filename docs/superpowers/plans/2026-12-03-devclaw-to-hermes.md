@@ -151,7 +151,7 @@ spec:
       namespace: kopiur-system
     # The dashboard reads the Secret this provisions; without the ordering it
     # starts in CreateContainerConfigError on a fresh sync.
-    - name: kanidm-hermes-devops-ui-oidc
+    - name: kanidm-devops-ui-oidc
   interval: 1h
   path: ./kubernetes/apps/ai/hermes-devops/app
   postBuild:
@@ -163,7 +163,7 @@ spec:
       KOPIUR_PUID: "10000"
       OIDC_CALLBACK: /auth/callback
       OIDC_DISPLAY_NAME: Hermes Devops
-      SUBDOMAIN: hermes-devops
+      SUBDOMAIN: devops
   prune: true
   sourceRef:
     kind: GitRepository
@@ -179,7 +179,7 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: kanidm-hermes-devops-ui-oidc
+  name: kanidm-devops-ui-oidc
 spec:
   commonMetadata:
     labels:
@@ -191,9 +191,9 @@ spec:
   path: ./kubernetes/components/oidc-kanidm/base/kanidm
   postBuild:
     substitute:
-      APP: hermes-devops-ui
+      APP: devops-ui
       APP_NAMESPACE: ai
-      SUBDOMAIN: hermes-devops-ui
+      SUBDOMAIN: devops-ui
       DOMAIN: oxygn.dev
       DISPLAY_NAME: Hermes Devops Dashboard
       CALLBACK: /auth/callback
@@ -354,7 +354,7 @@ data:
       enabled: true
       host: 0.0.0.0
       port: 9120
-      public_url: https://hermes-devops.oxygn.dev
+      public_url: https://devops.oxygn.dev
     mcp_servers:
       litellm:
         url: http://litellm.ai:4000/mcp
@@ -623,16 +623,16 @@ spec:
               A2A_TRUSTED_PEERS: litellm-devops
               # Webapp OIDC (Kanidm client `hermes-devops`, provisioned by the
               # oidc-kanidm component from ks.yaml).
-              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/hermes-devops
+              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/devops
               HERMES_DASHBOARD_OIDC_CLIENT_ID:
                 valueFrom:
                   secretKeyRef:
-                    name: kanidm-hermes-devops-oidc
+                    name: kanidm-devops-oidc
                     key: client-id
               HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
                 valueFrom:
                   secretKeyRef:
-                    name: kanidm-hermes-devops-oidc
+                    name: kanidm-devops-oidc
                     key: client-secret
               DISCORD_REQUIRE_MENTION: "true"
               DISCORD_AUTO_THREAD: "true"
@@ -668,17 +668,17 @@ spec:
             image: *image
             env:
               GATEWAY_HEALTH_URL: http://localhost:8642
-              HERMES_DASHBOARD_PUBLIC_URL: https://hermes-devops-ui.oxygn.dev
-              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/hermes-devops-ui
+              HERMES_DASHBOARD_PUBLIC_URL: https://devops-ui.oxygn.dev
+              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/devops-ui
               HERMES_DASHBOARD_OIDC_CLIENT_ID:
                 valueFrom:
                   secretKeyRef:
-                    name: kanidm-hermes-devops-ui-oidc
+                    name: kanidm-devops-ui-oidc
                     key: client-id
               HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
                 valueFrom:
                   secretKeyRef:
-                    name: kanidm-hermes-devops-ui-oidc
+                    name: kanidm-devops-ui-oidc
                     key: client-secret
               TZ: Europe/Paris
             envFrom:
@@ -715,7 +715,7 @@ spec:
             port: *dashboard_port
     route:
       app:
-        hostnames: ["hermes-devops.oxygn.dev"]
+        hostnames: ["devops.oxygn.dev"]
         parentRefs:
           - name: envoy-internal
             namespace: network
@@ -724,7 +724,7 @@ spec:
               - identifier: app
                 port: webapp
       dashboard:
-        hostnames: ["hermes-devops-ui.oxygn.dev"]
+        hostnames: ["devops-ui.oxygn.dev"]
         parentRefs:
           - name: envoy-internal
             namespace: network
@@ -774,7 +774,7 @@ git commit -m "feat(ai/hermes-devops): dedicated devclaw replacement instance"
 git push
 ```
 
-- [ ] **Step 12: Post-merge checks** — `[mcp]` radar: Deployment `hermes-devops` Ready; logs show the memini plugin loaded, the A2A platform on 9900 and the Discord adapter started (no `duplicate_credential`). `[manual]`: `kubectl -n ai exec deploy/hermes-devops -c app -- sh -lc 'printenv PATH; flate version; gh --version | head -1; python3 --version; node --version; ls /opt/data/plugins/memini'`; open `https://hermes-devops.oxygn.dev` and `https://hermes-devops-ui.oxygn.dev` (Kanidm login); puchu replies in the devops channel, thread + exec approval.
+- [ ] **Step 12: Post-merge checks** — `[mcp]` radar: Deployment `hermes-devops` Ready; logs show the memini plugin loaded, the A2A platform on 9900 and the Discord adapter started (no `duplicate_credential`). `[manual]`: `kubectl -n ai exec deploy/hermes-devops -c app -- sh -lc 'printenv PATH; flate version; gh --version | head -1; python3 --version; node --version; ls /opt/data/plugins/memini'`; open `https://devops.oxygn.dev` and `https://devops-ui.oxygn.dev` (Kanidm login); puchu replies in the devops channel, thread + exec approval.
 
 ---
 

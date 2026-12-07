@@ -14,7 +14,7 @@ Replace `devclaw` with a **new, dedicated Hermes instance** (`hermes-devops`) th
 - **Same bot, same channel**: puchu (`1554384212482723930`) in the existing devops channel. Single process per token → no `duplicate_credential` risk once devclaw is parked.
 - **Memory continuity without migration**: the instance writes to the existing **`devclaw`** memini namespace (`MEMINI_NAMESPACE=devclaw`), so all prior memories stay valid. No rename, no home leg. An optional later rename (`memini namespace move`) is out of scope.
 - **Reduced toolchain**: `flate` (held 0.8.0), `kustomize`, `kubeconform`, `helm`, `helmfile`, `gh`, `yq`, `jq`, `rg` — everything else goes through MCP (radar, flux, talos, github, grafana).
-- **Webapp + dashboard with Kanidm OIDC**, same shape as the foyer instance: `hermes-devops.oxygn.dev` (webapp) and `hermes-devops-ui.oxygn.dev` (dashboard), provisioned by `components/oidc-kanidm` plus a nested dashboard client. No code-server.
+- **Webapp + dashboard with Kanidm OIDC**, same shape as the foyer instance: `devops.oxygn.dev` (webapp) and `devops-ui.oxygn.dev` (dashboard), provisioned by `components/oidc-kanidm` plus a nested dashboard client. No code-server.
 - **A2A**: root card at `http://hermes-devops.ai.svc.cluster.local:9900`, agent name `hermes-devops`, peer identity `litellm-devops` (token = the profile's LiteLLM key).
 - **Full devclaw decommission** as before (keys, A2A registry, mainclaw peer, routes, PVC, kopiur, 1Password item, references).
 
@@ -54,15 +54,15 @@ Same tuning as the foyer instance, minus webapp/gateway/platform blocks:
 - `a2a_agents`: mainclaw-main, mainclaw-nova, hermes-foyer via the LiteLLM broker.
 - `auxiliary` models as on hermes.
 
-- `webapp`: enabled, `host 0.0.0.0`, port 9120, `public_url https://hermes-devops.oxygn.dev`.
+- `webapp`: enabled, `host 0.0.0.0`, port 9120, `public_url https://devops.oxygn.dev`.
 - No `gateway.platforms.a2a` (the root A2A platform is enabled by env), no `multiplex_profiles` (single profile).
 
 ### OIDC / routes
 
-- `components/oidc-kanidm` provisions the Kanidm client `hermes-devops` (callback `/auth/callback`) and its `kanidm-hermes-devops-oidc` Secret.
-- A nested Kustomization `kanidm-hermes-devops-ui-oidc` provisions the dashboard client `hermes-devops-ui`.
-- App env: `HERMES_DASHBOARD_OIDC_ISSUER=https://idm.oxygn.dev/oauth2/openid/hermes-devops` + client id/secret; dashboard container uses `…/hermes-devops-ui` and its own Secret.
-- Routes: `hermes-devops.oxygn.dev → webapp`, `hermes-devops-ui.oxygn.dev → dashboard`, parentRef `envoy-internal`.
+- `components/oidc-kanidm` provisions the Kanidm client `hermes-devops` (callback `/auth/callback`) and its `kanidm-devops-oidc` Secret.
+- A nested Kustomization `kanidm-devops-ui-oidc` provisions the dashboard client `devops-ui`.
+- App env: `HERMES_DASHBOARD_OIDC_ISSUER=https://idm.oxygn.dev/oauth2/openid/devops` + client id/secret; dashboard container uses `…/devops-ui` and its own Secret.
+- Routes: `devops.oxygn.dev → webapp`, `devops-ui.oxygn.dev → dashboard`, parentRef `envoy-internal`.
 
 ### Env (from Secret `hermes-devops`)
 
@@ -94,7 +94,7 @@ Real `mise/config.toml` → ConfigMap `hermes-devops-mise` (Renovate keeps parsi
 
 | Path | Change |
 |---|---|
-| `kubernetes/apps/ai/hermes-devops/ks.yaml` | new Kustomization: `kopiur/backup` + `oidc-kanidm`, dependsOn kanidm/litellm/memini/kopiur/kanidm-hermes-devops-ui-oidc, `KOPIUR_CAPACITY: 10Gi`, `KOPIUR_PUID: "10000"`, OIDC substitutions; plus the nested `kanidm-hermes-devops-ui-oidc` Kustomization |
+| `kubernetes/apps/ai/hermes-devops/ks.yaml` | new Kustomization: `kopiur/backup` + `oidc-kanidm`, dependsOn kanidm/litellm/memini/kopiur/kanidm-devops-ui-oidc, `KOPIUR_CAPACITY: 10Gi`, `KOPIUR_PUID: "10000"`, OIDC substitutions; plus the nested `kanidm-devops-ui-oidc` Kustomization |
 | `…/hermes-devops/app/{kustomization,ocirepository,helmrelease,configmap,externalsecret,kopiaignore}.yaml` | new instance manifests |
 | `…/app/mise/config.toml` | nine pinned tools |
 | `kubernetes/apps/ai/kustomization.yaml` | add `./hermes-devops/ks.yaml`, remove `./devclaw/ks.yaml` at P4 |
