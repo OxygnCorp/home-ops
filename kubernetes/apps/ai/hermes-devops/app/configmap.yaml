@@ -1,0 +1,142 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hermes-devops-config
+data:
+  # Single-profile instance (devclaw replacement). $${...} survives the Flux
+  # postBuild substitution and is expanded by the init container at pod start.
+  config.yaml: |
+    model:
+      default: dsv41f
+      provider: litellm
+    fallback_providers:
+      - provider: litellm
+        model: go-glm-5.3-flash
+      - provider: litellm
+        model: go-qwen3.8-flash
+    providers:
+      litellm:
+        base_url: http://litellm.ai:4000/v1
+        api_key: $${LITELLM_API_KEY}
+      litellm-anthropic:
+        base_url: http://litellm.ai:4000/
+        api_mode: anthropic_messages
+        api_key: $${LITELLM_API_KEY}
+    toolsets:
+      - hermes-cli
+    terminal:
+      backend: local
+      cwd: /opt/data/workspace
+      timeout: 180
+      persistent_shell: true
+    memory:
+      provider: memini
+      auto_migrate: true
+    compression:
+      enabled: true
+      threshold: 0.50
+      target_ratio: 0.20
+      protect_last_n: 20
+    agent:
+      max_turns: 90
+      gateway_timeout: 1800
+      restart_drain_timeout: 60
+      api_max_retries: 2
+      reasoning_effort: medium
+    streaming:
+      enabled: false
+    delegation:
+      roles:
+        explorer:
+          provider: litellm
+          model: go-qwen3.8-flash
+          max_concurrent_children: 4
+        coder-local:
+          provider: litellm
+          model: go-qwen3.8-max
+        agentic-local:
+          provider: litellm
+          model: go-qwen3.8-flash
+          max_concurrent_children: 1
+        implementer:
+          provider: litellm
+          model: go-dsv41f-max
+        reviewer:
+          provider: litellm-anthropic
+          model: dsv41f
+        local-reviewer:
+          provider: litellm
+          model: go-qwen3.8-flash
+          max_concurrent_children: 4
+        oracle:
+          provider: litellm
+          model: go-glm-5.3-flash
+        vision-local:
+          provider: litellm
+          model: dsv41f
+          max_concurrent_children: 1
+      max_iterations: 250
+    security:
+      redact_secrets: true
+    privacy:
+      redact_pii: true
+    # The `a2a` outbound toolset replaces devclaw's a2a plugin: puchu can
+    # delegate to mainclaw or foyer through the LiteLLM broker.
+    platform_toolsets:
+      cli:
+        - hermes-cli
+        - a2a
+      discord:
+        - hermes-cli
+        - a2a
+    # Hermes Desktop served in a browser by this gateway process (port 9120).
+    # public_url is used verbatim for the sign-in callback
+    # (https://devops.oxygn.dev/auth/callback, the Kanidm client registered by
+    # the oidc-kanidm component) instead of reconstructing it from headers.
+    webapp:
+      enabled: true
+      host: 0.0.0.0
+      port: 9120
+      public_url: https://devops.oxygn.dev
+    mcp_servers:
+      litellm:
+        url: http://litellm.ai:4000/mcp
+        headers:
+          Authorization: "Bearer $${LITELLM_API_KEY}"
+    a2a_agents:
+      mainclaw-main:
+        url: http://litellm.ai:4000/a2a/mainclaw-main
+        auth: { type: bearer, token: $${LITELLM_API_KEY} }
+        timeout: 600
+        capabilities: [cluster, gitops, infrastructure]
+      mainclaw-nova:
+        url: http://litellm.ai:4000/a2a/mainclaw-nova
+        auth: { type: bearer, token: $${LITELLM_API_KEY} }
+        timeout: 600
+        capabilities: [projects, research]
+      hermes-foyer:
+        url: http://litellm.ai:4000/a2a/hermes-foyer
+        auth: { type: bearer, token: $${LITELLM_API_KEY} }
+        timeout: 300
+        capabilities: [household]
+    auxiliary:
+      vision:
+        provider: litellm
+        model: dsv41f
+      compression:
+        provider: litellm
+        model: go-qwen3.8-flash
+        timeout: 180
+      web_extract:
+        provider: litellm
+        model: go-qwen3.8-flash
+        timeout: 120
+      approval:
+        provider: litellm
+        model: go-qwen3.8-flash
+        timeout: 60
+      session_search:
+        provider: litellm
+        model: go-qwen3.8-flash
+        timeout: 120

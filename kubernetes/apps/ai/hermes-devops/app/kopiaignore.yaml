@@ -1,0 +1,26 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hermes-devops-kopiaignore
+data:
+  .kopiaignore: |
+    # rendered from the hermes-devops ConfigMap by the init container
+    /config.yaml
+
+    # toolchain: reinstalled from the Git pins on every start
+    /mise/
+    /tools/
+
+    # media caches (pruned by the gateway)
+    /cache/images/
+    /cache/audio/
+    /cache/document/
+    /cache/video/
+    /cache/screenshot/
+    # scratch/TMP dir, pruned after 24h idle; do NOT blanket-ignore /cache/:
+    # spillover and terminal snapshots under /cache/ are session state
+    /cache/scratch/
+
+    # memini plugin: init container reinstalls it when the pinned ref changes
+    /plugins/memini/

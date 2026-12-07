@@ -11,6 +11,7 @@ resources:
   - ./devclaw/ks.yaml
   - ./docling-serve/ks.yaml
   - ./hermes/ks.yaml
+  - ./hermes-devops/ks.yaml
   - ./headroom/ks.yaml
   - ./lens/ks.yaml
   - ./lightrag/ks.yaml

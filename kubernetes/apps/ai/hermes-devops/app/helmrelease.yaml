@@ -1,0 +1,275 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: hermes-devops
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: hermes-devops
+  interval: 15m
+  values:
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 10000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      hermes-devops:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          init:
+            image:
+              repository: docker.io/library/alpine
+              tag: "3.24"
+            securityContext:
+              runAsUser: 0
+            # envFrom rather than explicit secretKeyRef: if the ExternalSecret
+            # has not seen a field yet, the init container must still start.
+            envFrom:
+              - secretRef:
+                  name: hermes-devops
+            command:
+              - sh
+              - -c
+              - |
+                set -euo pipefail
+                apk add --no-cache gettext >/dev/null
+                cp /tmp/config.yaml /opt/data/config.yaml
+                # Expand the env-var references from the pod env before hermes
+                # reads the config. The config uses double-dollar literals
+                # ($${LITELLM_API_KEY}) to survive the strict Flux postBuild
+                # substitution; envsubst resolves them at pod start.
+                envsubst < /opt/data/config.yaml > /opt/data/config.yaml.tmp
+                mv /opt/data/config.yaml.tmp /opt/data/config.yaml
+                chown 10000:10000 /opt/data/config.yaml
+                mkdir -p /opt/data/workspace
+                chown 10000:10000 /opt/data/workspace
+                # Keep the kopia ignore list at the PVC root so kopiur
+                # snapshots skip regenerable files.
+                cp /kopiaignore/.kopiaignore /opt/data/.kopiaignore
+                chown 10000:10000 /opt/data/.kopiaignore
+                chmod 0644 /opt/data/.kopiaignore
+                # memini memory-provider plugin, pinned to the v0.7.42 tag of
+                # the canonical monorepo (public; raw.githubusercontent
+                # reachable from the cluster). The .ref marker keeps restarts
+                # offline and only refetches when the pin changes.
+                MEMINI_PLUGIN_REF=v0.7.42
+                PLUGIN_DIR=/opt/data/plugins/memini
+                if [ "$(cat "$PLUGIN_DIR/.ref" 2>/dev/null)" != "$MEMINI_PLUGIN_REF" ]; then
+                  BASE="https://raw.githubusercontent.com/eleboucher/memini/$MEMINI_PLUGIN_REF/integrations/hermes/plugin/memini"
+                  if wget -qO /tmp/memini-init.py "$BASE/__init__.py" && wget -qO /tmp/memini-plugin.yaml "$BASE/plugin.yaml"; then
+                    rm -rf "$PLUGIN_DIR"
+                    mkdir -p "$PLUGIN_DIR"
+                    mv /tmp/memini-init.py "$PLUGIN_DIR/__init__.py"
+                    mv /tmp/memini-plugin.yaml "$PLUGIN_DIR/plugin.yaml"
+                    printf '%s' "$MEMINI_PLUGIN_REF" > "$PLUGIN_DIR/.ref"
+                    chown -R 10000:10000 "$PLUGIN_DIR"
+                  else
+                    echo "WARN: memini plugin fetch failed; starting with whatever is present"
+                  fi
+                fi
+          install-tools:
+            image:
+              repository: docker.io/nousresearch/hermes-agent
+              tag: v0.23.5@sha256:bc79a80fc9cb97521f4380c5d5b2ad88e2469e50fc1d5027339bbb42cc206854
+            securityContext:
+              runAsUser: 10000
+              runAsGroup: 10000
+            env:
+              MISE_DATA_DIR: /opt/data/mise
+              MISE_GLOBAL_CONFIG_FILE: /mise-config/config.toml
+              MISE_DISABLE_TOOLS: node
+              MISE_YES: "1"
+            command:
+              - sh
+              - -c
+              - |
+                set -eu
+                BIN=/opt/data/tools/bin
+                mkdir -p "$BIN"
+                if [ ! -x "$BIN/mise" ]; then
+                  if command -v curl >/dev/null 2>&1; then
+                    curl -fsSL https://mise.run | MISE_INSTALL_PATH="$BIN/mise" sh
+                  else
+                    python3 -c 'import sys,urllib.request; sys.stdout.buffer.write(urllib.request.urlopen("https://mise.run").read())' \
+                      | MISE_INSTALL_PATH="$BIN/mise" sh
+                  fi
+                fi
+                if [ ! -f "$MISE_GLOBAL_CONFIG_FILE" ]; then
+                  echo "WARN: mise config missing; starting without toolchain"
+                  exit 0
+                fi
+                "$BIN/mise" install || { echo "WARN: mise install failed; starting without toolchain"; exit 0; }
+                for t in flate kustomize kubeconform helm helmfile gh yq jq rg; do
+                  p=$("$BIN/mise" which "$t" 2>/dev/null | tail -n 1)
+                  if [ -n "$p" ] && [ -x "$p" ]; then
+                    ln -sf "$p" "$BIN/$t"
+                  else
+                    echo "WARN: $t not installed"
+                  fi
+                done
+        containers:
+          app:
+            image: &image
+              repository: docker.io/nousresearch/hermes-agent
+              tag: v0.23.5@sha256:bc79a80fc9cb97521f4380c5d5b2ad88e2469e50fc1d5027339bbb42cc206854
+            args: ["gateway", "run"]
+            env:
+              # The memini plugin only reads MEMINI_BASE_URL; under any other
+              # name it falls back to localhost and fails soft.
+              MEMINI_BASE_URL: http://memini.ai:8080
+              # Continue on devclaw's existing namespace: no data migration.
+              MEMINI_NAMESPACE: devclaw
+              HERMES_HOME: /opt/data
+              HOME: /opt/data
+              TZ: Europe/Paris
+              # Native A2A v1.0 inbound. The peer token (A2A_PEER_TOKENS)
+              # comes from the Secret; LiteLLM authenticates as litellm-devops.
+              A2A_HOST: 0.0.0.0
+              A2A_PORT: "9900"
+              A2A_AGENT_NAME: hermes-devops
+              A2A_PUBLIC_URL: http://hermes-devops.ai.svc.cluster.local:9900
+              A2A_TRUSTED_PEERS: litellm-devops
+              # Webapp sign-in (Kanidm client `devops`, provisioned by the
+              # oidc-kanidm component from ks.yaml).
+              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/hermes-devops
+              HERMES_DASHBOARD_OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: kanidm-hermes-devops-oidc
+                    key: client-id
+              HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: kanidm-hermes-devops-oidc
+                    key: client-secret
+              DISCORD_REQUIRE_MENTION: "true"
+              DISCORD_AUTO_THREAD: "true"
+              DISCORD_ALLOW_BOTS: none
+              DISCORD_REPLY_TO_MODE: first
+              DISCORD_FREE_RESPONSE_CHANNELS:
+                valueFrom:
+                  secretKeyRef:
+                    name: hermes-devops
+                    key: DISCORD_DEVOPS_CHANNEL_ID
+              # Toolchain dir holds only mise + the nine allowlisted tools, so
+              # it cannot shadow the image's python3/node.
+              PATH: /opt/data/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            envFrom:
+              - secretRef:
+                  name: hermes-devops
+            resources:
+              requests:
+                cpu: 150m
+                memory: 1Gi
+              limits:
+                memory: 2Gi
+            ports:
+              - containerPort: &port 8642
+                name: http
+                protocol: TCP
+              - containerPort: &a2a_port 9900
+                name: a2a
+                protocol: TCP
+              - containerPort: &webapp_port 9120
+                name: webapp
+                protocol: TCP
+          dashboard:
+            image: *image
+            env:
+              GATEWAY_HEALTH_URL: http://localhost:8642
+              # Explicit public URL: used verbatim for the OAuth redirect_uri
+              # (https://devops-ui.oxygn.dev/auth/callback, registered strict
+              # in Kanidm by the provision controller).
+              HERMES_DASHBOARD_PUBLIC_URL: https://devops-ui.oxygn.dev
+              # Its own Kanidm client: a client is bound to one callback host.
+              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/devops-ui
+              HERMES_DASHBOARD_OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: kanidm-devops-ui-oidc
+                    key: client-id
+              HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: kanidm-devops-ui-oidc
+                    key: client-secret
+              TZ: Europe/Paris
+            envFrom:
+              - secretRef:
+                  name: hermes-devops
+            args:
+              - dashboard
+              - --host
+              - "0.0.0.0"
+            resources:
+              requests:
+                cpu: 150m
+                memory: 512Mi
+              limits:
+                memory: 1Gi
+            ports:
+              - containerPort: &dashboard_port 9119
+                name: http
+                protocol: TCP
+    service:
+      app:
+        controller: hermes-devops
+        ports:
+          http:
+            port: *port
+          a2a:
+            port: *a2a_port
+          webapp:
+            port: *webapp_port
+      dashboard:
+        controller: hermes-devops
+        ports:
+          http:
+            port: *dashboard_port
+    route:
+      app:
+        hostnames: ["devops.oxygn.dev"]
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: webapp
+      dashboard:
+        hostnames: ["devops-ui.oxygn.dev"]
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        rules:
+          - backendRefs:
+              - identifier: dashboard
+                port: http
+    persistence:
+      config:
+        existingClaim: hermes-devops
+        globalMounts:
+          - path: /opt/data
+      configmap:
+        type: configMap
+        name: hermes-devops-config
+        defaultMode: 0755
+        globalMounts:
+          - path: /tmp/config.yaml
+            subPath: config.yaml
+      kopiaignore:
+        type: configMap
+        name: hermes-devops-kopiaignore
+        globalMounts:
+          - path: /kopiaignore
+      mise:
+        type: configMap
+        name: hermes-devops-mise
+        defaultMode: 0644
+        globalMounts:
+          - path: /mise-config
+            readOnly: true

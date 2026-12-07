@@ -1,0 +1,85 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app hermes-devops
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  components:
+    - ../../../../components/kopiur/backup
+    - ../../../../components/oidc-kanidm
+  dependsOn:
+    - name: kanidm
+      namespace: security
+    - name: litellm
+    - name: memini
+    - name: kopiur
+      namespace: kopiur-system
+    # The dashboard reads the Secret this provisions; without the ordering it
+    # starts in CreateContainerConfigError on a fresh sync.
+    - name: kanidm-devops-ui-oidc
+  interval: 1h
+  path: ./kubernetes/apps/ai/hermes-devops/app
+  postBuild:
+    substitute:
+      APP: *app
+      APP_NAMESPACE: ai
+      DOMAIN: oxygn.dev
+      KOPIUR_CAPACITY: 10Gi
+      KOPIUR_PUID: "10000"
+      OIDC_CALLBACK: /auth/callback
+      OIDC_DISPLAY_NAME: Hermes Devops
+      SUBDOMAIN: devops
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: ai
+  timeout: 15m
+  wait: false
+---
+# Second Kanidm OAuth2 client for the dashboard hostname: a Kanidm client is
+# bound to the callback hostname, so the dashboard cannot reuse the webapp's
+# client. Copy of the nested Kustomization that components/oidc-kanidm renders
+# (Flux substitutions are per-Kustomization, so it cannot be included twice
+# with different APP values).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kanidm-devops-ui-oidc
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: devops-ui
+  dependsOn:
+    - name: kanidm
+      namespace: security
+  interval: 1h
+  path: ./kubernetes/components/oidc-kanidm/base/kanidm
+  postBuild:
+    substitute:
+      APP: devops-ui
+      APP_NAMESPACE: ai
+      SUBDOMAIN: devops-ui
+      DOMAIN: oxygn.dev
+      DISPLAY_NAME: Hermes Devops Dashboard
+      CALLBACK: /auth/callback
+      ORIGIN: "/"
+      SHORT_USERNAME: "false"
+      GROUP: users
+      SCOPES: '["openid", "profile", "email", "groups"]'
+      CLIENT_ID_KEY: client-id
+      CLIENT_SECRET_KEY: client-secret
+  prune: true
+  retryInterval: 2m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: security
+  timeout: 5m
+  wait: false
