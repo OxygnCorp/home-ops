@@ -214,7 +214,7 @@ The MCP gateway is multiplexed by teams, mirroring the old toolhive groups:
 | Team (alias) | Virtual keys | MCP servers (`spec.mcpServers`) |
 | --- | --- | --- |
 | `mcp-apps` | `mainclaw` | `arr`, `seerr_mcp`, `teslamate`, `todoist_mcp`, `lightrag_mcp` (see note below) |
-| `mcp-devops` | `hermes-devops`, `opencode`, `hermes` | `context7`, `flux`, `github`, `grafana`, `konflate`, `radar`, `talos_mcp`, `unifi_network` |
+| `mcp-devops` | `hermes-devops`, `opencode`, `hermes` | `context7`, `flux`, `github`, `grafana`, `konflate`, `kubernetes`, `radar`, `talos_mcp`, `unifi_network` |
 
 Notes:
 
@@ -227,10 +227,18 @@ Notes:
   `mcp/workloads.yaml`, the `toolhive-home-assistant` ExternalSecret in
   `mcp/externalsecrets.yaml`, and `- ha_mcp` in `teams/mcp-apps.yaml` (with a
   fresh HA token in 1Password).
-- **`kubectl` was removed** (2026-11): radar already exposes the read path
-  (`list_resources`, `get_resource`, `diagnose`, logs, events, metrics) plus
-  everything the kubectl MCP could not reach, and the two shared a read-only
-  ClusterRole. One read surface, one RBAC subject.
+- **`kubernetes` (exec-only, restored)**: the read-only kubectl MCP was
+  removed in 2026-11 (#5969) because radar already covers its eight read
+  tools. It returns for the one capability radar cannot provide: `pods/exec`,
+  hence `kubectl cp` and `kubectl port-forward`. The server keeps its default
+  read tools, but its RBAC is a **namespaced Role in `ai`**
+  (`mcp/kubernetes-mcp-rbac.yaml`) granting only pods get/list/watch,
+  pods/log get, and pods/exec + pods/portforward create — no Secrets, no
+  ConfigMaps, no workload mutations. Reading remains radar's job.
+- **Security**: `exec` in `ai` can read any `ai` pod's environment, so
+  `kubernetes` is the most privileged MCP server in the team. It stays
+  cluster-internal (no HTTPRoute) and reachable only through the gateway's
+  virtual keys.
 - **`flux` is read-only**: this cluster is GitOps, so cluster writes go through
   Git; cluster-side mutation is radar (`manage_gitops`, `apply_resource`,
   `patch_resource`). The flux MCP keeps its unique read value (Flux docs,
