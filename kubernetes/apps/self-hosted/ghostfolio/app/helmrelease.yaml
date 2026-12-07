@@ -71,9 +71,15 @@ spec:
                   secretKeyRef:
                     name: "{{ .Release.Name }}-app"
                     key: uri
+              ROOT_URL: https://finance.oxygn.dev
+              ENABLE_FEATURE_AUTH_OIDC: "true"
+              OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/ghostfolio
+              OIDC_SCOPE: '["openid","profile","email","groups"]'
             envFrom:
               - secretRef:
                   name: ghostfolio-secret
+              - secretRef:
+                  name: kanidm-ghostfolio-oidc
             probes:
               liveness:
                 enabled: true
