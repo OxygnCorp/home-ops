@@ -321,7 +321,6 @@ spec:
     user_url_allowed_hosts:
       - hermes-app.ai.svc.cluster.local:9900
       - mainclaw.ai.svc.cluster.local:18789
-      - devclaw.ai.svc.cluster.local:18789
     tracing:
       store:
         type: lens
@@ -385,16 +384,17 @@ spec:
           protocolVersion: "1.0"
         litellm_params:
           api_key: os.environ/A2A_MAINCLAW_NOVA
-      - agent_name: devclaw-main
+      - agent_name: hermes-devops
         agent_card_params:
-          name: Devclaw Puchu
+          name: Hermes Devops
           description: >-
-            Devclaw DevOps assistant for cluster, GitOps and infrastructure
-            tasks.
-          url: http://devclaw.ai.svc.cluster.local:18789
+            DevOps assistant (formerly devclaw/Puchu) for cluster, GitOps and
+            infrastructure tasks.
+          url: http://hermes-devops.ai.svc.cluster.local:9900
           protocolVersion: "1.0"
         litellm_params:
-          api_key: os.environ/A2A_DEVCLAW_MAIN
+          # The instance's own LiteLLM key is its A2A peer token.
+          api_key: os.environ/A2A_HERMES_DEVOPS
     environment:
       - OPENCODE_MATT_API_KEY
       - OPENCODE_AGNES_API_KEY
@@ -404,7 +404,7 @@ spec:
       - A2A_HERMES_FOYER
       - A2A_MAINCLAW_MAIN
       - A2A_MAINCLAW_NOVA
-      - A2A_DEVCLAW_MAIN
+      - A2A_HERMES_DEVOPS
   apiAccess:
     masterKeyRef:
       name: litellm-secret
