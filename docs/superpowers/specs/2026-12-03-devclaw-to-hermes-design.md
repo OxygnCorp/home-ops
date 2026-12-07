@@ -59,9 +59,9 @@ Same tuning as the foyer instance, minus webapp/gateway/platform blocks:
 
 ### OIDC / routes
 
-- `components/oidc-kanidm` provisions the Kanidm client `hermes-devops` (callback `/auth/callback`) and its `kanidm-devops-oidc` Secret.
+- `components/oidc-kanidm` provisions the Kanidm client `hermes-devops` (callback `/auth/callback`) and its `kanidm-hermes-devops-oidc` Secret.
 - A nested Kustomization `kanidm-devops-ui-oidc` provisions the dashboard client `devops-ui`.
-- App env: `HERMES_DASHBOARD_OIDC_ISSUER=https://idm.oxygn.dev/oauth2/openid/devops` + client id/secret; dashboard container uses `…/devops-ui` and its own Secret.
+- App env: `HERMES_DASHBOARD_OIDC_ISSUER=https://idm.oxygn.dev/oauth2/openid/hermes-devops` + client id/secret; dashboard container uses `…/devops-ui` and its own Secret.
 - Routes: `devops.oxygn.dev → webapp`, `devops-ui.oxygn.dev → dashboard`, parentRef `envoy-internal`.
 
 ### Env (from Secret `hermes-devops`)

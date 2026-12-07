@@ -623,16 +623,16 @@ spec:
               A2A_TRUSTED_PEERS: litellm-devops
               # Webapp OIDC (Kanidm client `hermes-devops`, provisioned by the
               # oidc-kanidm component from ks.yaml).
-              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/devops
+              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/hermes-devops
               HERMES_DASHBOARD_OIDC_CLIENT_ID:
                 valueFrom:
                   secretKeyRef:
-                    name: kanidm-devops-oidc
+                    name: kanidm-hermes-devops-oidc
                     key: client-id
               HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
                 valueFrom:
                   secretKeyRef:
-                    name: kanidm-devops-oidc
+                    name: kanidm-hermes-devops-oidc
                     key: client-secret
               DISCORD_REQUIRE_MENTION: "true"
               DISCORD_AUTO_THREAD: "true"
