@@ -11,4 +11,5 @@ resources:
   - ./workload-wrapped.yaml
   - ./mcp-readonly-rbac.yaml
   - ./flux-mcp-rbac.yaml
+  - ./kubernetes-mcp-rbac.yaml
   - ./talos-serviceaccount.yaml
