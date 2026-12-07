@@ -23,6 +23,7 @@ data:
             "originLanding": "https://${SUBDOMAIN}.${DOMAIN}${ORIGIN}",
             "removeOrphanedClaimMaps": true,
             "public": false,
+            "allowInsecureClientDisablePkce": ${ALLOW_INSECURE_CLIENT_DISABLE_PKCE},
             "preferShortUsername": ${SHORT_USERNAME},
             "scopeMaps": {
               "${GROUP}": ${SCOPES}

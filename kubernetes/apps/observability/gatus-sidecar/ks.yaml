@@ -14,6 +14,7 @@ spec:
       APP: gatus
       APP_NAMESPACE: observability
       DOMAIN: oxygn.dev
+      OIDC_ALLOW_INSECURE_CLIENT_DISABLE_PKCE: "true"
       OIDC_CALLBACK: /authorization-code/callback
       OIDC_CLIENT_ID_KEY: GATUS_OIDC_CLIENT_ID
       OIDC_CLIENT_SECRET_KEY: GATUS_OIDC_CLIENT_SECRET
