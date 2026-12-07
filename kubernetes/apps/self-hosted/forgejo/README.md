@@ -5,6 +5,10 @@ not in `app.ini` or Git. The `oidc-kanidm/in-app` component creates the Kanidm
 client and the Secret `kanidm-forgejo-oidc`; the source itself must be added
 once with the admin CLI.
 
+The Kanidm client has PKCE disabled because Forgejo/Gitea's OIDC client does
+not send a `code_challenge`, while Kanidm enforces PKCE by default. The client
+remains confidential (`public: false`).
+
 The Kanidm client is restricted to the `admins` group and uses:
 
 - issuer / discovery: `https://idm.oxygn.dev/oauth2/openid/forgejo`

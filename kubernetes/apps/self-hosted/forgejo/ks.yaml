@@ -38,6 +38,8 @@ spec:
       OIDC_CALLBACK: /user/oauth2/kanidm/callback
       OIDC_DISPLAY_NAME: Forgejo
       OIDC_GROUP: admins
+      # Forgejo/Gitea's OIDC client does not send a PKCE challenge.
+      OIDC_ALLOW_INSECURE_CLIENT_DISABLE_PKCE: "true"
       SUBDOMAIN: git
   prune: true
   sourceRef:
