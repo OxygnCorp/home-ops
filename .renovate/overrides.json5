@@ -46,17 +46,5 @@
       matchPackageNames: ["github:home-operations/flate"],
       allowedVersions: "<= 0.8.0",
     },
-    {
-      // Hermes v0.23.6 is a ~586-PR rollup. The foyer instance is on 0.23.6
-      // (#6355); hermes-devops is deliberately kept on 0.23.5 until it is
-      // validated for Discord, A2A, webapp SSO and the pinned memini plugin
-      // (v0.7.42). Scoped to that instance's HelmRelease so the foyer instance
-      // keeps tracking upstream. Lifting = remove this rule in the upgrade PR.
-      description: "Hold hermes-devops at 0.23.5 until validated on 0.23.6",
-      matchDatasources: ["docker"],
-      matchPackageNames: ["docker.io/nousresearch/hermes-agent"],
-      matchFileNames: ["kubernetes/apps/ai/hermes-devops/app/helmrelease.yaml"],
-      allowedVersions: "<= 0.23.5",
-    },
   ],
 }
