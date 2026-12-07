@@ -40,6 +40,7 @@ spec:
       SCOPES: ${q:='}${OIDC_SCOPES:=["openid", "profile", "email", "groups"]}${q:='}
       CLIENT_ID_KEY: "${OIDC_CLIENT_ID_KEY:=client-id}"
       CLIENT_SECRET_KEY: "${OIDC_CLIENT_SECRET_KEY:=client-secret}"
+      ALLOW_INSECURE_CLIENT_DISABLE_PKCE: ${q:='}${OIDC_ALLOW_INSECURE_CLIENT_DISABLE_PKCE:=false}${q:='}
   prune: true
   retryInterval: 2m
   sourceRef:

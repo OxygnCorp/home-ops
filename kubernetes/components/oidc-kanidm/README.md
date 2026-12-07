@@ -55,7 +55,9 @@ empty values without them, and the app KS then never reconciles):
 
 Optional (defaults shown): `OIDC_ORIGIN` `/`, `OIDC_SHORT_USERNAME` `false`,
 `OIDC_GROUP` `users`, `OIDC_SCOPES` `["openid", "profile", "email", "groups"]`,
-`OIDC_CLIENT_ID_KEY`/`OIDC_CLIENT_SECRET_KEY` `client-id`/`client-secret`.
+`OIDC_CLIENT_ID_KEY`/`OIDC_CLIENT_SECRET_KEY` `client-id`/`client-secret`,
+`OIDC_ALLOW_INSECURE_CLIENT_DISABLE_PKCE` `false` (only for legacy clients
+that cannot send PKCE; the client is still confidential).
 
 Defaults must stay free of `${}` nesting — Flux's envsubst expands `:=`
 defaults exactly once (nested placeholders render as `null`; verified with

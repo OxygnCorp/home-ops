@@ -26,6 +26,7 @@ spec:
       OIDC_CLIENT_ID_KEY: OIDC_CLIENT_ID
       OIDC_CLIENT_SECRET_KEY: OIDC_CLIENT_SECRET
       OIDC_DISPLAY_NAME: Mealie
+      OIDC_SHORT_USERNAME: "true"
       SUBDOMAIN: mealie
   prune: true
   sourceRef:
