@@ -46,17 +46,5 @@
       matchPackageNames: ["github:home-operations/flate"],
       allowedVersions: "<= 0.8.0",
     },
-    {
-      // Hermes v0.23.6 is a ~586-PR / 2.5k-commit rollup touching platforms,
-      // memory-provider hooks and the multiplexing gateway. Do not let it
-      // automerge while the devclaw -> hermes-devops migration is still open:
-      // the upgrade gets its own PR, applied to both instances, validated for
-      // Discord, A2A, webapp SSO and the pinned memini plugin (v0.7.42).
-      // Lifting = remove this rule in that upgrade PR.
-      description: "Hold hermes-agent at 0.23.5 during the devclaw migration",
-      matchDatasources: ["docker"],
-      matchPackageNames: ["docker.io/nousresearch/hermes-agent"],
-      allowedVersions: "<= 0.23.5",
-    },
   ],
 }
