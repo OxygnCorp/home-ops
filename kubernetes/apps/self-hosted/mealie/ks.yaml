@@ -10,6 +10,7 @@ spec:
       app.kubernetes.io/name: mealie
   components:
     - ../../../../components/kopiur/backup
+    - ../../../../components/oidc-kanidm/in-app
   dependsOn:
     - name: kopiur
       namespace: kopiur-system
@@ -18,7 +19,14 @@ spec:
   postBuild:
     substitute:
       APP: mealie
+      APP_NAMESPACE: self-hosted
+      DOMAIN: oxygn.dev
       KOPIUR_CAPACITY: 5Gi
+      OIDC_CALLBACK: /login
+      OIDC_CLIENT_ID_KEY: OIDC_CLIENT_ID
+      OIDC_CLIENT_SECRET_KEY: OIDC_CLIENT_SECRET
+      OIDC_DISPLAY_NAME: Mealie
+      SUBDOMAIN: mealie
   prune: true
   sourceRef:
     kind: GitRepository

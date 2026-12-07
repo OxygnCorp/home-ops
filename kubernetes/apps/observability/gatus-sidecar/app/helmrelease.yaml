@@ -19,6 +19,8 @@ spec:
       envFrom:
         - secretRef:
             name: "{{ .Release.Name }}-secret"
+        - secretRef:
+            name: kanidm-gatus-oidc
     sidecar:
       kinds:
         httproute:

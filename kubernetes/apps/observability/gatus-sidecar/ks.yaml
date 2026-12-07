@@ -5,8 +5,20 @@ kind: Kustomization
 metadata:
   name: gatus-sidecar
 spec:
+  components:
+    - ../../../../components/oidc-kanidm/in-app
   interval: 1h
   path: ./kubernetes/apps/observability/gatus-sidecar/app
+  postBuild:
+    substitute:
+      APP: gatus
+      APP_NAMESPACE: observability
+      DOMAIN: oxygn.dev
+      OIDC_CALLBACK: /authorization-code/callback
+      OIDC_CLIENT_ID_KEY: GATUS_OIDC_CLIENT_ID
+      OIDC_CLIENT_SECRET_KEY: GATUS_OIDC_CLIENT_SECRET
+      OIDC_DISPLAY_NAME: Gatus
+      SUBDOMAIN: status
   prune: true
   sourceRef:
     kind: GitRepository
