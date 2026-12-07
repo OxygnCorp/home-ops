@@ -59,7 +59,10 @@ spec:
               KANIDM_TLS_KEY: /certs/tls.key
             resources:
               requests:
-                cpu: 10m
+                # CFS weight follows the request: at 10m the pod sinks to the
+                # bottom of the CPU queue on a loaded node, which is exactly
+                # when /status must stay fast. Steady-state usage is ~0.4m.
+                cpu: 100m
                 # A real memory request raises the QoS class and keeps the pod
                 # out of node-pressure eviction ordering — OOMKills and
                 # evictions both restart Kanidm — and restarts lose the async
@@ -68,7 +71,10 @@ spec:
               limits:
                 memory: 256Mi
             probes:
-              liveness: &probe
+              # Startup probe buys a cold start up to 3 min without blocking
+              # liveness (the chart's initialDelaySeconds: 0 made the first
+              # liveness checks race the boot).
+              startup:
                 enabled: true
                 custom: true
                 spec:
@@ -76,14 +82,41 @@ spec:
                     path: /status
                     port: &port 8443
                     scheme: HTTPS
-                  initialDelaySeconds: 0
+                  periodSeconds: 5
+                  timeoutSeconds: 5
+                  failureThreshold: 36
+              # The DB lives on a network-replicated miroir-slow volume whose
+              # fsyncs are acked by a remote DRBD replica: /status has been
+              # observed blocking ~20s at a time (container_pressure_io_stalled
+              # spikes 0.07/s, gatus 10s probe timeout, kubelet probe
+              # Client.Timeout). The old 10s/3s/3 combo killed the only Kanidm
+              # instance after ~30s of stalls, which is a *whole-cluster* auth
+              # outage and drops the in-memory session store. Only a real hang
+              # (>2 min of continuous failure) should be fatal now.
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /status
+                    port: *port
+                    scheme: HTTPS
+                  periodSeconds: 20
+                  timeoutSeconds: 5
+                  failureThreshold: 6
+              # Readiness stays strict: failing it only pulls the endpoint and
+              # recovers on the first successful probe, it never restarts.
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /status
+                    port: *port
+                    scheme: HTTPS
                   periodSeconds: 10
-                  # /status can exceed 1s under DB mmap misses; a probe kill
-                  # here is a *whole-cluster* auth outage (all OIDC sessions
-                  # go down with the single instance)
                   timeoutSeconds: 3
                   failureThreshold: 3
-              readiness: *probe
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
