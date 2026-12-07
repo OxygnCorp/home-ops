@@ -8,7 +8,6 @@ components:
 
 resources:
   - ./namespace.yaml
-  - ./devclaw/ks.yaml
   - ./docling-serve/ks.yaml
   - ./hermes/ks.yaml
   - ./hermes-devops/ks.yaml

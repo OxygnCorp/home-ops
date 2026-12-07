@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixture tests for the claws retention init scripts (devclaw + mainclaw).
+# Fixture tests for the claws retention init scripts (mainclaw).
 #
 # The scripts ship as HelmRelease values, so the harness renders them exactly
 # like Flux does (kustomize build → HelmRelease values), extracts the init
@@ -195,7 +195,7 @@ head -c 1000000 /dev/zero > /home/node/.npm/_cacache/blob.bin
 try 'npm: small cacache survives'
 v 'npm: cacache below 500M kept' keep /home/node/.npm/_cacache
 
-# ==== plugin captures (7d) + import archive (30d, devclaw only) ===============
+# ==== plugin captures (7d) + import archive (30d, historical init only) =====
 root
 mkdir -p /home/node/.openclaw/tmp/plugin-captures/old-entry
 mkdir -p /home/node/.openclaw/tmp/plugin-captures/fresh-entry
@@ -205,9 +205,9 @@ try 'plugin-captures (7d) window'
 v 'plugin-captures: old entry pruned' rm /home/node/.openclaw/tmp/plugin-captures/old-entry
 v 'plugin-captures: fresh entry kept' keep /home/node/.openclaw/tmp/plugin-captures/fresh-entry
 
-# Only devclaw ran the JSONL -> sqlite import, so only its init ships the
-# archive sweep: assert it where it exists instead of testing mainclaw for a
-# rule it does not have.
+# The retired OpenClaw app ran the JSONL -> sqlite import, so only its init
+# shipped the archive sweep: assert it where it exists instead of testing
+# mainclaw for a rule it does not have.
 if grep -q 'session-sqlite-import-archive' /init.sh 2>/dev/null; then
     root
     mkdir -p /home/node/.openclaw/agents/main/session-sqlite-import-archive
@@ -343,7 +343,7 @@ POD
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-for app in devclaw mainclaw; do
+for app in mainclaw; do
     app_dir="kubernetes/apps/ai/${app}/app"
     hr='select(.kind=="HelmRelease")'
     init='.spec.values.controllers.openclaw.initContainers.init'

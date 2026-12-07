@@ -140,19 +140,19 @@ CR supprime la clé côté LiteLLM.
 
 1. Ouvrir `https://lens.oxygn.dev/ui/` et coller `ADMIN_TOKEN`.
 2. **Traces > Connect project** → générer une tracing key **par agent**
-   (opencode, devclaw, mainclaw), pas une clé partagée : l'agent est déduit de
+   (opencode, mainclaw), pas une clé partagée : l'agent est déduit de
    la clé dans Lens. La clé n'est affichée qu'une fois : la ranger dans l'item
    1Password `lens` sous le champ correspondant.
 3. Les agents in-cluster sont déjà câblés : `opencode`
    (`kubernetes/apps/ai/opencode`, variables `OTEL_*` dans son `HelmRelease`)
-   et les agents openclaw `devclaw` / `mainclaw` (plugin
+   et l'agent openclaw `mainclaw` (plugin
    `diagnostics-otel` activé dans `resources/openclaw.json`). Leurs clés
    arrivent par `ExternalSecret` depuis l'item 1Password `lens`
-   (`OPENCODE_TRACING_KEY`, `DEVCLAW_TRACING_KEY`, `MAINCLAW_TRACING_KEY`) :
+   (`OPENCODE_TRACING_KEY`, `MAINCLAW_TRACING_KEY`) :
    il n'y a rien à exporter à la main. Côté openclaw, l'identification passe
-   par `diagnostics.otel.serviceName` (`devclaw` / `mainclaw`) : les deux
-   configs déclarent le même id d'agent (`main` dans `agents.entries`), donc
-   filtrer par service dans Lens plutôt que par nom d'agent — à confirmer sur
+   par `diagnostics.otel.serviceName` (`mainclaw`) : la config déclare l'id
+d'agent `main` dans `agents.entries`, donc filtrer par service dans Lens
+plutôt que par nom d'agent — à confirmer sur
    la première trace reçue. La recette ci-dessous reste la
    référence pour tout autre agent :
 
