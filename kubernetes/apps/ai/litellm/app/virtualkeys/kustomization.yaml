@@ -15,8 +15,6 @@ resources:
   - ./mainclaw-legal.yaml
   - ./mainclaw-elina.yaml
   - ./mainclaw-elliot.yaml
-  - ./devclaw.yaml
-  - ./devclaw-main.yaml
   - ./hermes.yaml
   - ./hermes-default.yaml
   - ./hermes-foyer.yaml

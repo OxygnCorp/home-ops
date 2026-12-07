@@ -40,11 +40,23 @@
       // deps), so only lift this hold after a candidate release passes the CI
       // Flate Validate check on a PR branch — not based on a local run.
       // Lifting = raise/remove this ceiling AND bump all three pins in the same
-      // PR: repo-root .mise/config.toml, the devclaw app mise config, and the
+      // PR: repo-root .mise/config.toml, the hermes-devops app mise config, and the
       // Renovate-invisible opencode-mise ConfigMap (ai/opencode/app/mise.yaml).
       description: "Hold flate at 0.8.0 (0.8.1 breaks CI multi-cluster discovery)",
       matchPackageNames: ["github:home-operations/flate"],
       allowedVersions: "<= 0.8.0",
+    },
+    {
+      // Hermes v0.23.6 is a ~586-PR / 2.5k-commit rollup touching platforms,
+      // memory-provider hooks and the multiplexing gateway. Do not let it
+      // automerge while the devclaw -> hermes-devops migration is still open:
+      // the upgrade gets its own PR, applied to both instances, validated for
+      // Discord, A2A, webapp SSO and the pinned memini plugin (v0.7.42).
+      // Lifting = remove this rule in that upgrade PR.
+      description: "Hold hermes-agent at 0.23.5 during the devclaw migration",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["docker.io/nousresearch/hermes-agent"],
+      allowedVersions: "<= 0.23.5",
     },
   ],
 }

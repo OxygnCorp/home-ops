@@ -99,12 +99,12 @@ mirror-sync org:
             && just log info "sync triggered" repo "${repo}"
     done
 
-[doc('Run the claws retention-init fixture tests (devclaw + mainclaw)')]
+[doc('Run the claws retention-init fixture tests (mainclaw)')]
 [script]
 test-init:
     bash -euo pipefail "{{ justfile_directory() }}/kubernetes/tests/test-retention-init.sh"
 
-[doc('Run the claws app-startup doctor-fallback fixture tests (devclaw + mainclaw)')]
+[doc('Run the claws app-startup doctor-fallback fixture tests (mainclaw)')]
 [script]
 test-fallback:
     bash -euo pipefail "{{ justfile_directory() }}/kubernetes/tests/test-doctor-fallback.sh"

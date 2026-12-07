@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fixture tests the SQLITE_CORRUPT self-heal shipped in the claws' app
-# startup command (devclaw + mainclaw).
+# startup command (mainclaw).
 #
 # The region under test sits between the anchors "# Doctor check and fix
 # any issues" and "# Start gateway" of the rendered app container command:
@@ -8,7 +8,7 @@
 # gate, and the state-DB fallback that swaps the newest valid
 # openclaw.sqlite.*.bak in.
 #
-# 2026-11-26 — devclaw crashlooped 101 restarts on "database disk image
+# 2026-11-26 — an OpenClaw gateway crashlooped 101 restarts on "database disk image
 # is malformed" (ERR_SQLITE_ERROR 11) after a pod death mid-migration
 # (Recreate + RWO): doctor refused maintenance, the startup deliberately
 # continued, and the gateway died on its own integrity check ~14 s in;
@@ -348,7 +348,7 @@ POD
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-for app in devclaw mainclaw; do
+for app in mainclaw; do
   app_dir="kubernetes/apps/ai/${app}/app"
   hr='select(.kind=="HelmRelease")'
   app_cmd='.spec.values.controllers.openclaw.containers.app'
