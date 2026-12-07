@@ -644,7 +644,7 @@ spec:
                     name: hermes-devops
                     key: DISCORD_DEVOPS_CHANNEL_ID
               # Only mise + the nine tools: cannot shadow image python3/node.
-              PATH: /opt/data/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              PATH: /opt/data/tools/bin:/opt/hermes/bin:/opt/hermes/.venv/bin:/opt/data/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
             envFrom:
               - secretRef:
                   name: hermes-devops
