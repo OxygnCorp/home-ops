@@ -14,13 +14,13 @@ Replace `devclaw` with a **new, dedicated Hermes instance** (`hermes-devops`) th
 - **Same bot, same channel**: puchu (`1554384212482723930`) in the existing devops channel. Single process per token → no `duplicate_credential` risk once devclaw is parked.
 - **Memory continuity without migration**: the instance writes to the existing **`devclaw`** memini namespace (`MEMINI_NAMESPACE=devclaw`), so all prior memories stay valid. No rename, no home leg. An optional later rename (`memini namespace move`) is out of scope.
 - **Reduced toolchain**: `flate` (held 0.8.0), `kustomize`, `kubeconform`, `helm`, `helmfile`, `gh`, `yq`, `jq`, `rg` — everything else goes through MCP (radar, flux, talos, github, grafana).
-- **Gateway only**: no webapp, dashboard, code-server, HTTPRoute or OIDC for this instance. Discord + A2A + local terminal.
+- **Webapp + dashboard with Kanidm OIDC**, same shape as the foyer instance: `hermes-devops.oxygn.dev` (webapp) and `hermes-devops-ui.oxygn.dev` (dashboard), provisioned by `components/oidc-kanidm` plus a nested dashboard client. No code-server.
 - **A2A**: root card at `http://hermes-devops.ai.svc.cluster.local:9900`, agent name `hermes-devops`, peer identity `litellm-devops` (token = the profile's LiteLLM key).
 - **Full devclaw decommission** as before (keys, A2A registry, mainclaw peer, routes, PVC, kopiur, 1Password item, references).
 
 ## Non-goals
 
-Per-profile webapp/dashboard, Discord multi-channel, conversation-history migration (durable knowledge is in memini), Brave/browser plugins, renaming the `devclaw` memini namespace, any change to the foyer instance.
+code-server, Discord multi-channel, conversation-history migration (durable knowledge is in memini), Brave/browser plugins, renaming the `devclaw` memini namespace, any change to the foyer instance.
 
 ## Architecture
 
@@ -54,7 +54,15 @@ Same tuning as the foyer instance, minus webapp/gateway/platform blocks:
 - `a2a_agents`: mainclaw-main, mainclaw-nova, hermes-foyer via the LiteLLM broker.
 - `auxiliary` models as on hermes.
 
-No `webapp`, no `gateway.platforms.a2a` (the root A2A platform is enabled by env), no `multiplex_profiles` (single profile).
+- `webapp`: enabled, `host 0.0.0.0`, port 9120, `public_url https://hermes-devops.oxygn.dev`.
+- No `gateway.platforms.a2a` (the root A2A platform is enabled by env), no `multiplex_profiles` (single profile).
+
+### OIDC / routes
+
+- `components/oidc-kanidm` provisions the Kanidm client `hermes-devops` (callback `/auth/callback`) and its `kanidm-hermes-devops-oidc` Secret.
+- A nested Kustomization `kanidm-hermes-devops-ui-oidc` provisions the dashboard client `hermes-devops-ui`.
+- App env: `HERMES_DASHBOARD_OIDC_ISSUER=https://idm.oxygn.dev/oauth2/openid/hermes-devops` + client id/secret; dashboard container uses `…/hermes-devops-ui` and its own Secret.
+- Routes: `hermes-devops.oxygn.dev → webapp`, `hermes-devops-ui.oxygn.dev → dashboard`, parentRef `envoy-internal`.
 
 ### Env (from Secret `hermes-devops`)
 
@@ -86,7 +94,7 @@ Real `mise/config.toml` → ConfigMap `hermes-devops-mise` (Renovate keeps parsi
 
 | Path | Change |
 |---|---|
-| `kubernetes/apps/ai/hermes-devops/ks.yaml` | new Kustomization: `kopiur/backup`, dependsOn litellm/memini/kopiur, `KOPIUR_CAPACITY: 10Gi`, `KOPIUR_PUID: "10000"` |
+| `kubernetes/apps/ai/hermes-devops/ks.yaml` | new Kustomization: `kopiur/backup` + `oidc-kanidm`, dependsOn kanidm/litellm/memini/kopiur/kanidm-hermes-devops-ui-oidc, `KOPIUR_CAPACITY: 10Gi`, `KOPIUR_PUID: "10000"`, OIDC substitutions; plus the nested `kanidm-hermes-devops-ui-oidc` Kustomization |
 | `…/hermes-devops/app/{kustomization,ocirepository,helmrelease,configmap,externalsecret,kopiaignore}.yaml` | new instance manifests |
 | `…/app/mise/config.toml` | nine pinned tools |
 | `kubernetes/apps/ai/kustomization.yaml` | add `./hermes-devops/ks.yaml`, remove `./devclaw/ks.yaml` at P4 |
@@ -102,20 +110,18 @@ Real `mise/config.toml` → ConfigMap `hermes-devops-mise` (Renovate keeps parsi
 ## Phases
 
 - **P1a (PR A)** — LiteLLM key + PushSecret. Wait for the 1Password property.
-- **P1b (PR B)** — new `hermes-devops` app: config, memini (devclaw namespace), toolchain, A2A (no Discord creds yet). Validate pod, toolchain, card.
-- **P2 (PR C)** — Discord: add Discord env to the instance Secret **after** parking devclaw (`flux suspend ks devclaw`, scale 0). Validate puchu, threads, approvals.
-- **P3 (PR D)** — A2A switch in LiteLLM + mainclaw peer.
-- **P4 (PR E)** — delete devclaw, clean references, repoint toolhive, manual PVC/1Password/NFS cleanup.
+- **P1 (PR B)** — the full instance in one PR: config, memini (`devclaw`), toolchain, A2A, Discord credentials (devclaw is already non-operational; confirm it is scaled to 0 first), webapp + dashboard + OIDC. Validate pod, toolchain, card, Kanidm login, puchu.
+- **P2 (PR C)** — A2A switch in LiteLLM + mainclaw peer.
+- **P3 (PR D)** — delete devclaw, clean references, repoint toolhive, manual PVC/1Password/NFS cleanup.
 
-Rollback: until P4, devclaw manifests remain in Git (resume + scale back). After P4, `git revert`.
+Rollback: until P3, devclaw manifests remain in Git (resume + scale back). After P3, `git revert`.
 
 ## Validation
 
 - `flate test ks|hr` + `flate diff` vs `origin/main`.
-- P1b: pod Ready, toolchain versions, `flate version`, A2A card advertises `hermes-devops`; memini writes land in `devclaw`.
-- P2: puchu replies as the new instance, thread + exec approval, no `duplicate_credential`; foyer instance unaffected.
-- P3: `agent_search` finds `hermes-devops`; broker roundtrip; mainclaw → `hermes-devops` delegation; `devclaw-main` gone.
-- P4: `grep -r devclaw` clean outside historical docs; kopiur snapshot for the new PVC succeeds.
+- P1: pod Ready, toolchain versions, `flate version`, A2A card advertises `hermes-devops`; memini writes land in `devclaw`; webapp + dashboard Kanidm login; puchu replies, thread + exec approval, no `duplicate_credential`; foyer instance unaffected.
+- P2: `agent_search` finds `hermes-devops`; broker roundtrip; mainclaw → `hermes-devops` delegation; `devclaw-main` gone.
+- P3: `grep -r devclaw` clean outside historical docs; kopiur snapshot for the new PVC succeeds.
 
 ## Risks
 

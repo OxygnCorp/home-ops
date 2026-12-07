@@ -15,7 +15,7 @@
 - Worktree `/home/opencode/projects/home-ops-devclaw-to-hermes`, branch `feat/hermes-devops-profile`. Stage only touched files.
 - Hermes image pinned: `docker.io/nousresearch/hermes-agent:v0.23.5@sha256:bc79a80fc9cb97521f4380c5d5b2ad88e2469e50fc1d5027339bbb42cc206854`.
 - Do **not** modify the existing `hermes` app (config, secret, values). This plan only adds `hermes-devops`.
-- One process per Discord bot token: devclaw must be parked before the new instance gets `DISCORD_BOT_TOKEN`.
+- One process per Discord bot token: devclaw is already non-operational; confirm it is scaled to 0 before the instance gets `DISCORD_BOT_TOKEN`.
 - `flate` stays `0.8.0` (hold in `.renovate/overrides.json5`).
 - `/opt/data/tools/bin` contains only `mise` + nine tools; never shadow image `python3`/`node`.
 - One PR per phase; squash merge; no forced Flux reconciles.
@@ -41,7 +41,7 @@ mise exec -- flate test ks --path ./kubernetes/apps
 mise exec -- flate test hr --path ./kubernetes/apps
 ```
 
-Expected: exit 0. Record the `grep -rln devclaw kubernetes .renovate` list — Task 6 must clear it.
+Expected: exit 0. Record the `grep -rln devclaw kubernetes .renovate` list — Task 5 must clear it.
 
 ---
 
@@ -108,7 +108,7 @@ git push
 
 ---
 
-### Task 3: New `hermes-devops` app (PR B)
+### Task 3: New `hermes-devops` app with Discord + OIDC (PR B)
 
 **Files:**
 - Create: `kubernetes/apps/ai/hermes-devops/ks.yaml`
@@ -141,19 +141,29 @@ spec:
       app.kubernetes.io/name: *app
   components:
     - ../../../../components/kopiur/backup
+    - ../../../../components/oidc-kanidm
   dependsOn:
+    - name: kanidm
+      namespace: security
     - name: litellm
     - name: memini
     - name: kopiur
       namespace: kopiur-system
+    # The dashboard reads the Secret this provisions; without the ordering it
+    # starts in CreateContainerConfigError on a fresh sync.
+    - name: kanidm-hermes-devops-ui-oidc
   interval: 1h
   path: ./kubernetes/apps/ai/hermes-devops/app
   postBuild:
     substitute:
       APP: *app
       APP_NAMESPACE: ai
+      DOMAIN: oxygn.dev
       KOPIUR_CAPACITY: 10Gi
       KOPIUR_PUID: "10000"
+      OIDC_CALLBACK: /auth/callback
+      OIDC_DISPLAY_NAME: Hermes Devops
+      SUBDOMAIN: hermes-devops
   prune: true
   sourceRef:
     kind: GitRepository
@@ -161,6 +171,46 @@ spec:
     namespace: flux-system
   targetNamespace: ai
   timeout: 15m
+  wait: false
+---
+# Second Kanidm OAuth2 client for the dashboard hostname: a Kanidm client is
+# bound to the callback hostname, so the dashboard cannot reuse the webapp's
+# client. Copy of the nested Kustomization rendered by components/oidc-kanidm.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kanidm-hermes-devops-ui-oidc
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: hermes-devops-ui
+  dependsOn:
+    - name: kanidm
+      namespace: security
+  interval: 1h
+  path: ./kubernetes/components/oidc-kanidm/base/kanidm
+  postBuild:
+    substitute:
+      APP: hermes-devops-ui
+      APP_NAMESPACE: ai
+      SUBDOMAIN: hermes-devops-ui
+      DOMAIN: oxygn.dev
+      DISPLAY_NAME: Hermes Devops Dashboard
+      CALLBACK: /auth/callback
+      ORIGIN: "/"
+      SHORT_USERNAME: "false"
+      GROUP: users
+      SCOPES: '["openid", "profile", "email", "groups"]'
+      CLIENT_ID_KEY: client-id
+      CLIENT_SECRET_KEY: client-secret
+  prune: true
+  retryInterval: 2m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: security
+  timeout: 5m
   wait: false
 ```
 
@@ -297,6 +347,14 @@ data:
       discord:
         - hermes-cli
         - a2a
+    # Webapp served by this gateway process (port 9120), OIDC against the
+    # Kanidm client provisioned by components/oidc-kanidm. public_url is used
+    # verbatim for the sign-in callback.
+    webapp:
+      enabled: true
+      host: 0.0.0.0
+      port: 9120
+      public_url: https://hermes-devops.oxygn.dev
     mcp_servers:
       litellm:
         url: http://litellm.ai:4000/mcp
@@ -378,6 +436,17 @@ spec:
       remoteRef:
         key: hermes
         property: GH_TOKEN
+    # Discord credentials for this instance (single process -> safe in env).
+    - secretKey: DISCORD_BOT_TOKEN
+      remoteRef: { key: hermes, property: DISCORD_BOT_TOKEN }
+    - secretKey: DISCORD_DEVOPS_CHANNEL_ID
+      remoteRef: { key: hermes, property: DISCORD_DEVOPS_CHANNEL_ID }
+    - secretKey: DISCORD_ALLOWED_USERS
+      remoteRef: { key: hermes, property: DISCORD_MATT_USER_ID }
+    - secretKey: DISCORD_ALLOWED_CHANNELS
+      remoteRef: { key: hermes, property: DISCORD_DEVOPS_CHANNEL_ID }
+    - secretKey: DISCORD_HOME_CHANNEL
+      remoteRef: { key: hermes, property: DISCORD_DEVOPS_CHANNEL_ID }
 ```
 
 - [ ] **Step 6: `app/mise/config.toml`**
@@ -552,6 +621,28 @@ spec:
               A2A_AGENT_NAME: hermes-devops
               A2A_PUBLIC_URL: http://hermes-devops.ai.svc.cluster.local:9900
               A2A_TRUSTED_PEERS: litellm-devops
+              # Webapp OIDC (Kanidm client `hermes-devops`, provisioned by the
+              # oidc-kanidm component from ks.yaml).
+              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/hermes-devops
+              HERMES_DASHBOARD_OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: kanidm-hermes-devops-oidc
+                    key: client-id
+              HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: kanidm-hermes-devops-oidc
+                    key: client-secret
+              DISCORD_REQUIRE_MENTION: "true"
+              DISCORD_AUTO_THREAD: "true"
+              DISCORD_ALLOW_BOTS: none
+              DISCORD_REPLY_TO_MODE: first
+              DISCORD_FREE_RESPONSE_CHANNELS:
+                valueFrom:
+                  secretKeyRef:
+                    name: hermes-devops
+                    key: DISCORD_DEVOPS_CHANNEL_ID
               # Only mise + the nine tools: cannot shadow image python3/node.
               PATH: /opt/data/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
             envFrom:
@@ -570,6 +661,43 @@ spec:
               - containerPort: &a2a_port 9900
                 name: a2a
                 protocol: TCP
+              - containerPort: &webapp_port 9120
+                name: webapp
+                protocol: TCP
+          dashboard:
+            image: *image
+            env:
+              GATEWAY_HEALTH_URL: http://localhost:8642
+              HERMES_DASHBOARD_PUBLIC_URL: https://hermes-devops-ui.oxygn.dev
+              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/hermes-devops-ui
+              HERMES_DASHBOARD_OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: kanidm-hermes-devops-ui-oidc
+                    key: client-id
+              HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: kanidm-hermes-devops-ui-oidc
+                    key: client-secret
+              TZ: Europe/Paris
+            envFrom:
+              - secretRef:
+                  name: hermes-devops
+            args:
+              - dashboard
+              - --host
+              - "0.0.0.0"
+            resources:
+              requests:
+                cpu: 150m
+                memory: 512Mi
+              limits:
+                memory: 1Gi
+            ports:
+              - containerPort: &dashboard_port 9119
+                name: http
+                protocol: TCP
     service:
       app:
         controller: hermes-devops
@@ -578,6 +706,32 @@ spec:
             port: *port
           a2a:
             port: *a2a_port
+          webapp:
+            port: *webapp_port
+      dashboard:
+        controller: hermes-devops
+        ports:
+          http:
+            port: *dashboard_port
+    route:
+      app:
+        hostnames: ["hermes-devops.oxygn.dev"]
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: webapp
+      dashboard:
+        hostnames: ["hermes-devops-ui.oxygn.dev"]
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        rules:
+          - backendRefs:
+              - identifier: dashboard
+                port: http
     persistence:
       config:
         existingClaim: hermes-devops
@@ -620,75 +774,11 @@ git commit -m "feat(ai/hermes-devops): dedicated devclaw replacement instance"
 git push
 ```
 
-- [ ] **Step 12: Post-merge checks** — `[mcp]` radar: Deployment `hermes-devops` Ready; logs show the memini plugin loaded and the A2A platform on 9900; no Discord adapter. `[manual]`: `kubectl -n ai exec deploy/hermes-devops -c app -- sh -lc 'printenv PATH; flate version; gh --version | head -1; python3 --version; node --version; ls /opt/data/plugins/memini'`.
+- [ ] **Step 12: Post-merge checks** — `[mcp]` radar: Deployment `hermes-devops` Ready; logs show the memini plugin loaded, the A2A platform on 9900 and the Discord adapter started (no `duplicate_credential`). `[manual]`: `kubectl -n ai exec deploy/hermes-devops -c app -- sh -lc 'printenv PATH; flate version; gh --version | head -1; python3 --version; node --version; ls /opt/data/plugins/memini'`; open `https://hermes-devops.oxygn.dev` and `https://hermes-devops-ui.oxygn.dev` (Kanidm login); puchu replies in the devops channel, thread + exec approval.
 
 ---
 
-### Task 4: Discord cutover (PR C)
-
-**Files:**
-- Modify: `kubernetes/apps/ai/hermes-devops/app/externalsecret.yaml`
-- Modify: `kubernetes/apps/ai/hermes-devops/app/helmrelease.yaml`
-- Modify: `kubernetes/apps/ai/hermes-devops/README.md`
-
-- [ ] **Step 1: `[manual]` Verify the 1Password item `hermes`** contains `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_DEVOPS_CHANNEL_ID`, `DISCORD_MATT_USER_ID`, `GH_TOKEN`.
-
-- [ ] **Step 2: Park devclaw before merging (`[manual]`)**
-
-```bash
-flux suspend kustomization devclaw -n ai
-kubectl scale deployment devclaw -n ai --replicas=0
-kubectl get pods -n ai -l app.kubernetes.io/name=devclaw   # none Running
-```
-
-- [ ] **Step 3: Add the Discord entries to the ExternalSecret**
-
-```yaml
-    - secretKey: DISCORD_BOT_TOKEN
-      remoteRef: { key: hermes, property: DISCORD_BOT_TOKEN }
-    - secretKey: DISCORD_DEVOPS_CHANNEL_ID
-      remoteRef: { key: hermes, property: DISCORD_DEVOPS_CHANNEL_ID }
-    - secretKey: DISCORD_ALLOWED_USERS
-      remoteRef: { key: hermes, property: DISCORD_MATT_USER_ID }
-    - secretKey: DISCORD_ALLOWED_CHANNELS
-      remoteRef: { key: hermes, property: DISCORD_DEVOPS_CHANNEL_ID }
-    - secretKey: DISCORD_HOME_CHANNEL
-      remoteRef: { key: hermes, property: DISCORD_DEVOPS_CHANNEL_ID }
-```
-
-The target template already exists from Task 3 (`LITELLM_API_KEY`, `MEMINI_API_KEY`, `GH_TOKEN`, `A2A_PEER_TOKENS`); these Discord keys are plain `data` entries and land in the Secret without a template key.
-
-- [ ] **Step 4: Add Discord policy env to the HelmRelease**
-
-```yaml
-              DISCORD_REQUIRE_MENTION: "true"
-              DISCORD_AUTO_THREAD: "true"
-              DISCORD_ALLOW_BOTS: none
-              DISCORD_REPLY_TO_MODE: first
-              DISCORD_FREE_RESPONSE_CHANNELS:
-                valueFrom:
-                  secretKeyRef:
-                    name: hermes-devops
-                    key: DISCORD_DEVOPS_CHANNEL_ID
-```
-
-- [ ] **Step 5: Validate + PR C**
-
-```bash
-mise exec -- flate test ks --path ./kubernetes/apps/ai/hermes-devops
-mise exec -- flate test hr --path ./kubernetes/apps/ai/hermes-devops
-git add kubernetes/apps/ai/hermes-devops
-git commit -m "feat(ai/hermes-devops): serve puchu from the dedicated instance"
-git push
-```
-
-- [ ] **Step 6: Post-merge checks** — radar logs: Discord adapter started, no `duplicate_credential`, no `parked`. Discord: puchu replies in the channel, thread created, exec approval works. Existing `hermes` (foyer) untouched: webapp loads, `hermes-foyer` A2A still answers.
-
-Rollback: `flux resume kustomization devclaw -n ai && kubectl scale deployment devclaw -n ai --replicas=1`, revert PR C (or remove the Discord env from the instance and restart), so the new adapter parks.
-
----
-
-### Task 5: A2A switch (PR D)
+### Task 4: A2A switch (PR C)
 
 **Files:**
 - Modify: `kubernetes/apps/ai/litellm/app/litellmproxy.yaml`
@@ -728,7 +818,7 @@ and `environment`: `A2A_DEVCLAW_MAIN` → `A2A_HERMES_DEVOPS`.
 
 - [ ] **Step 4: READMEs** — litellm agent list, mainclaw twin reference (`a2a:hermes-devops`).
 
-- [ ] **Step 5: Validate + PR D**
+- [ ] **Step 5: Validate + PR C**
 
 ```bash
 mise exec -- flate test ks --path ./kubernetes/apps/ai/litellm
@@ -748,7 +838,7 @@ git push
 
 ---
 
-### Task 6: Decommission devclaw (PR E + manual)
+### Task 5: Decommission devclaw (PR D + manual)
 
 **Files:** delete `kubernetes/apps/ai/devclaw/`; modify `kubernetes/apps/ai/kustomization.yaml`, `litellm/app/virtualkeys/{devclaw,devclaw-main}.yaml` + kustomization, `litellm/app/mcp/externalsecrets.yaml`, `kubernetes/tests/test-retention-init.sh`, `kubernetes/tests/test-doctor-fallback.sh`, `kubernetes/mod.just`, `lens/app/README.md`, `.renovate/*.json5`.
 
@@ -771,7 +861,7 @@ grep -rn devclaw kubernetes/tests kubernetes/mod.just .renovate   # must be empt
 just kube test-init && just kube test-fallback
 ```
 
-- [ ] **Step 4: Validate + PR E**
+- [ ] **Step 4: Validate + PR D**
 
 ```bash
 mise exec -- flate test ks --path ./kubernetes/apps
@@ -794,7 +884,7 @@ git push
 
 ---
 
-### Task 7: Final verification
+### Task 6: Final verification
 
 - [ ] **Step 1: Full validation + diff**
 
@@ -815,8 +905,8 @@ git worktree remove /tmp/opencode/baseline --force
 
 ## Manual steps checklist
 
-- [ ] Confirm 1Password item `hermes` fields (Task 4).
-- [ ] Park devclaw before PR C merges.
+- [ ] Confirm 1Password item `hermes` fields (Task 3).
+- [ ] Confirm devclaw is scaled to 0 before PR B merges.
 - [ ] Pod-exec checks (PATH, toolchain, A2A config).
 - [ ] Broker A2A roundtrip + mainclaw delegation.
 - [ ] Delete PVC `devclaw`, archive the item, NFS cleanup after retention.
