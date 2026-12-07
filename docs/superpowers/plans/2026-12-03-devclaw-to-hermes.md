@@ -41,7 +41,7 @@ mise exec -- flate test ks --path ./kubernetes/apps
 mise exec -- flate test hr --path ./kubernetes/apps
 ```
 
-Expected: exit 0. Record the `grep -rln devclaw kubernetes .renovate` list — Task 5 must clear it.
+Expected: exit 0. Record the `grep -rln devclaw kubernetes .renovate` list — Task 6 must clear it.
 
 ---
 
@@ -778,7 +778,106 @@ git push
 
 ---
 
-### Task 4: A2A switch (PR C)
+### Task 4: Migrate devclaw content (operational, no PR)
+
+**Files:** none in Git. Runs on the `hermes-devops` pod and its PVC.
+
+**Interfaces:**
+- Consumes: the devclaw PVC (k8s-1), the `hermes-devops` pod (k8s-0), 1Password item `hermes`.
+- Produces: persona/skills/notes in `/opt/data` on the new instance, the heartbeat recreated as a Hermes cron.
+
+Preconditions: `devclaw` Deployment stays at 0 replicas; **#6366 stays draft**; `hermes-devops` is Ready.
+
+- [ ] **Step 1: `[manual]` Archive the old home from k8s-1**
+
+Helper pod (read-only, pinned to the node holding the PVC):
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata: { name: devclaw-archive, namespace: ai }
+spec:
+  restartPolicy: Never
+  nodeSelector: { kubernetes.io/hostname: k8s-1 }
+  containers:
+    - name: archive
+      image: docker.io/library/busybox:1.37
+      command: ["sleep", "3600"]
+      volumeMounts: [{ name: data, mountPath: /data, readOnly: true }]
+  volumes:
+    - name: data
+      persistentVolumeClaim: { claimName: devclaw }
+```
+
+```bash
+kubectl -n ai exec devclaw-archive -- tar czf - -C /data \
+  --exclude='.openclaw/client' \
+  --exclude='.openclaw/workspace/.kube' \
+  --exclude='.openclaw/workspace/.talos' \
+  .openclaw > devclaw-home.tgz
+```
+
+`client/` is the OpenClaw credential store and `.kube`/`.talos` hold cluster credentials: they are not content and must not land on the new PVC.
+
+- [ ] **Step 2: Copy it into the new instance**
+
+```bash
+POD=$(kubectl -n ai get pod -l app.kubernetes.io/name=hermes-devops -o jsonpath='{.items[0].metadata.name}')
+kubectl -n ai cp devclaw-home.tgz "$POD":/tmp/devclaw-home.tgz
+kubectl -n ai exec "$POD" -c app -- sh -c 'mkdir -p /opt/data/import && tar xzf /tmp/devclaw-home.tgz -C /opt/data/import --strip-components=1 && chown -R 10000:10000 /opt/data/import && rm /tmp/devclaw-home.tgz'
+kubectl -n ai delete pod devclaw-archive
+```
+
+- [ ] **Step 3: Install the importer and dry-run**
+
+```bash
+kubectl -n ai exec "$POD" -c app -- hermes plugins search import      # confirm the plugin id
+kubectl -n ai exec "$POD" -c app -- hermes plugins install agent-importers
+kubectl -n ai exec "$POD" -c app -- hermes import-agent openclaw \
+  --source /opt/data/import \
+  --workspace-target /opt/data/workspace \
+  --skill-conflict rename \
+  --dry-run
+```
+
+- [ ] **Step 4: Review the dry-run**
+
+Must list: `AGENTS.md` → `/opt/data/workspace`, `SOUL.md`/`MEMORY.md`/`USER.md`, the 12 skills from `workspace/skills/`, MCP servers, and `archive/cron-config.json` for the heartbeat. If no cron job is extracted, inspect the copied agent state for the job and note its schedule/prompt.
+
+- [ ] **Step 5: Apply, without secrets**
+
+```bash
+kubectl -n ai exec "$POD" -c app -- hermes import-agent openclaw \
+  --source /opt/data/import \
+  --workspace-target /opt/data/workspace \
+  --skill-conflict rename --yes
+```
+
+Never pass `--migrate-secrets`: credentials live in 1Password/GitOps.
+
+- [ ] **Step 6: Recreate the heartbeat and merge the identity**
+
+Use the schedule/prompt from `archive/cron-config.json`:
+
+```bash
+kubectl -n ai exec "$POD" -c app -- hermes cron list
+kubectl -n ai exec "$POD" -c app -- hermes cron create --help   # then create with the imported cadence/prompt
+```
+
+Merge `archive/workspace/IDENTITY.md` (if present) into the instance `SOUL.md`, then run one heartbeat manually and check its output.
+
+- [ ] **Step 7: Clean up and verify**
+
+```bash
+kubectl -n ai exec "$POD" -c app -- hermes claw cleanup
+kubectl -n ai exec "$POD" -c app -- rm -rf /opt/data/import
+```
+
+Verify: SOUL/AGENTS present, `~/.hermes/skills/openclaw-imports/` has 12 skills, cron listed, no credential files on the PVC (`find /opt/data -maxdepth 3 -name 'credentials.sqlite*'` empty). Imported skills reference `kubectl`/`cilium`/`talosctl`/`kubescape`/`prometheus` (absent by design) — they stay reference-only until the refactor.
+
+---
+
+### Task 5: A2A switch (PR C)
 
 **Files:**
 - Modify: `kubernetes/apps/ai/litellm/app/litellmproxy.yaml`
@@ -838,7 +937,7 @@ git push
 
 ---
 
-### Task 5: Decommission devclaw (PR D + manual)
+### Task 6: Decommission devclaw (PR D + manual)
 
 **Files:** delete `kubernetes/apps/ai/devclaw/`; modify `kubernetes/apps/ai/kustomization.yaml`, `litellm/app/virtualkeys/{devclaw,devclaw-main}.yaml` + kustomization, `litellm/app/mcp/externalsecrets.yaml`, `kubernetes/tests/test-retention-init.sh`, `kubernetes/tests/test-doctor-fallback.sh`, `kubernetes/mod.just`, `lens/app/README.md`, `.renovate/*.json5`.
 
@@ -884,7 +983,7 @@ git push
 
 ---
 
-### Task 6: Final verification
+### Task 7: Final verification
 
 - [ ] **Step 1: Full validation + diff**
 

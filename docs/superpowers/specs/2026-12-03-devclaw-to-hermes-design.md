@@ -16,7 +16,8 @@ Replace `devclaw` with a **new, dedicated Hermes instance** (`hermes-devops`) th
 - **Reduced toolchain**: `flate` (held 0.8.0), `kustomize`, `kubeconform`, `helm`, `helmfile`, `gh`, `yq`, `jq`, `rg` — everything else goes through MCP (radar, flux, talos, github, grafana).
 - **Webapp + dashboard with Kanidm OIDC**, same shape as the foyer instance: `devops.oxygn.dev` (webapp) and `devops-ui.oxygn.dev` (dashboard), provisioned by `components/oidc-kanidm` plus a nested dashboard client. No code-server.
 - **A2A**: root card at `http://hermes-devops.ai.svc.cluster.local:9900`, agent name `hermes-devops`, peer identity `litellm-devops` (token = the profile's LiteLLM key).
-- **Full devclaw decommission** as before (keys, A2A registry, mainclaw peer, routes, PVC, kopiur, 1Password item, references).
+- **Content migration before decommission** (rev. 2026-12-08): the PVC holds the agent's real content — `IDENTITY.md`, `SOUL.md`, `USER.md`, `MEMORY.md`, `GOALS.md`, `DREAMS.md`, 12 workspace skills, plans/research/scripts and the heartbeat state. Import it with the official `agent-importers` plugin (`hermes import-agent openclaw`), offline from a copy of `~/.openclaw`, **without secrets**. Skills are imported as-is; refactoring them to the MCP-first toolchain is a later effort.
+- **Full devclaw decommission** afterwards (keys, A2A registry, mainclaw peer, routes, PVC, kopiur, 1Password item, references).
 
 ## Non-goals
 
@@ -90,6 +91,16 @@ Real `mise/config.toml` → ConfigMap `hermes-devops-mise` (Renovate keeps parsi
 - PVC `hermes-devops` (10Gi, `miroir-slow`) created by the `kopiur/backup` component (`Restore` with `onMissingSnapshot: Continue` → fresh volume on first sync), backed up hourly.
 - `.kopiaignore`: `/mise/`, `/tools/`, `/cache/scratch/`, media caches.
 
+## Content migration (operational, no GitOps)
+
+Source: a copy of the old `~/.openclaw` tree (config, workspace, skills, agent state). The PVC is on k8s-1 while `hermes-devops` is on k8s-0, so the copy crosses nodes.
+
+1. Copy `~/.openclaw` (excluding credential stores: `client/`, workspace `.kube`/`.talos`) into `/opt/data/import` on the new instance.
+2. Install the `agent-importers` plugin, then `hermes import-agent openclaw --source /opt/data/import --workspace-target /opt/data/workspace --skill-conflict rename --dry-run`.
+3. Review the dry-run (persona files, 12 skills, `archive/cron-config.json`, MCP servers, behaviour), then apply **without** `--migrate-secrets`.
+4. Recreate the periodic check with `hermes cron create` from `archive/cron-config.json`; merge `IDENTITY.md` into `SOUL.md`; run `hermes claw cleanup` once validated, and delete `/opt/data/import`.
+5. Skills are reference-only for now: they reference `kubectl`, `cilium`, `talosctl`, `kubescape`, `prometheus`, which the reduced toolchain does not ship. The refactor maps them to MCP tools (or reinstalls the needed CLIs) in a later pass.
+
 ## File-by-file changes
 
 | Path | Change |
@@ -110,6 +121,7 @@ Real `mise/config.toml` → ConfigMap `hermes-devops-mise` (Renovate keeps parsi
 ## Phases
 
 - **P1a (PR A)** — LiteLLM key + PushSecret. Wait for the 1Password property.
+- **P1.5 (ops, no PR)** — content migration (copy `~/.openclaw`, `hermes import-agent openclaw`, heartbeat cron). Gate: persona + skills + cron validated on the new instance.
 - **P1 (PR B)** — the full instance in one PR: config, memini (`devclaw`), toolchain, A2A, Discord credentials (devclaw is already non-operational; confirm it is scaled to 0 first), webapp + dashboard + OIDC. Validate pod, toolchain, card, Kanidm login, puchu.
 - **P2 (PR C)** — A2A switch in LiteLLM + mainclaw peer.
 - **P3 (PR D)** — delete devclaw, clean references, repoint toolhive, manual PVC/1Password/NFS cleanup.
@@ -132,6 +144,8 @@ Rollback: until P3, devclaw manifests remain in Git (resume + scale back). After
 | Toolchain shadows image runtime | Explicit nine-tool dir, `MISE_DISABLE_TOOLS=node`, no shims, verify `python3`/`node`. |
 | `toolhive-github` loses GH_TOKEN | Repoint to item `hermes` before archiving `devclaw`. |
 | Second gateway memory use | Single app container, 1Gi request / 2Gi limit; check `top` after P2. |
+| Imported skills reference CLIs the instance no longer ships | Import as-is (documented), refactor to MCP tools or reinstall the needed CLIs in a later pass; the heartbeat is recreated first. |
+| Premature decommission loses workspace/persona/skills | #6366 stays draft until the import is validated; the PVC and kopiur snapshots are kept until then. |
 
 ## Post-implementation notes
 
