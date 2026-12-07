@@ -177,44 +177,6 @@ spec:
               - containerPort: &webapp_port 9120
                 name: webapp
                 protocol: TCP
-          dashboard:
-            image: *image
-            env:
-              GATEWAY_HEALTH_URL: http://localhost:8642
-              # Explicit public URL: used verbatim for the OAuth redirect_uri
-              # (https://devops-ui.oxygn.dev/auth/callback, registered strict
-              # in Kanidm by the provision controller).
-              HERMES_DASHBOARD_PUBLIC_URL: https://devops-ui.oxygn.dev
-              # Its own Kanidm client: a client is bound to one callback host.
-              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/devops-ui
-              HERMES_DASHBOARD_OIDC_CLIENT_ID:
-                valueFrom:
-                  secretKeyRef:
-                    name: kanidm-devops-ui-oidc
-                    key: client-id
-              HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
-                valueFrom:
-                  secretKeyRef:
-                    name: kanidm-devops-ui-oidc
-                    key: client-secret
-              TZ: Europe/Paris
-            envFrom:
-              - secretRef:
-                  name: hermes-devops
-            args:
-              - dashboard
-              - --host
-              - "0.0.0.0"
-            resources:
-              requests:
-                cpu: 150m
-                memory: 512Mi
-              limits:
-                memory: 1Gi
-            ports:
-              - containerPort: &dashboard_port 9119
-                name: http
-                protocol: TCP
     service:
       app:
         controller: hermes-devops
@@ -225,11 +187,6 @@ spec:
             port: *a2a_port
           webapp:
             port: *webapp_port
-      dashboard:
-        controller: hermes-devops
-        ports:
-          http:
-            port: *dashboard_port
     route:
       app:
         hostnames: ["devops.oxygn.dev"]
@@ -240,15 +197,6 @@ spec:
           - backendRefs:
               - identifier: app
                 port: webapp
-      dashboard:
-        hostnames: ["devops-ui.oxygn.dev"]
-        parentRefs:
-          - name: envoy-internal
-            namespace: network
-        rules:
-          - backendRefs:
-              - identifier: dashboard
-                port: http
     persistence:
       config:
         existingClaim: hermes-devops
