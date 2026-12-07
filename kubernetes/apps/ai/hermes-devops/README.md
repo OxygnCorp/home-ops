@@ -13,8 +13,7 @@ and untouched.
   `mcp-devops`) — radar, flux, talos, github, grafana.
 - **Toolchain**: `flate` (held at 0.8.0), `kustomize`, `kubeconform`, `helm`,
   `helmfile`, `gh`, `yq`, `jq`, `rg` — everything else through MCP.
-- **Web**: `devops.oxygn.dev` (webapp) and `devops-ui.oxygn.dev` (dashboard),
-  both behind Kanidm OIDC.
+- **Web**: `devops.oxygn.dev` (webapp), behind Kanidm OIDC.
 - **A2A**: `hermes-devops` at `http://hermes-devops.ai.svc.cluster.local:9900`,
   peer identity `litellm-devops`.
 

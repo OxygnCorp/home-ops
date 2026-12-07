@@ -159,50 +159,6 @@ spec:
               - containerPort: &a2a_port 9900
                 name: a2a
                 protocol: TCP
-          dashboard:
-            image: *image
-            env:
-              GATEWAY_HEALTH_URL: http://localhost:8642
-              # Explicit public URL: used verbatim for the OAuth redirect_uri
-              # (https://hermes-ui.oxygn.dev/auth/callback, registered strict in
-              # Kanidm by the provision controller) instead of request-header
-              # reconstruction behind Envoy
-              HERMES_DASHBOARD_PUBLIC_URL: https://hermes-ui.oxygn.dev
-              # Dashboard OIDC (self-hosted provider plugin; env vars win over
-              # config.yaml). A Kanidm client holds one callback hostname, so
-              # the dashboard has its own hermes-ui client — the hermes one is
-              # now the Webapp's (see the app container above).
-              HERMES_DASHBOARD_OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/hermes-ui
-              HERMES_DASHBOARD_OIDC_CLIENT_ID:
-                valueFrom:
-                  secretKeyRef:
-                    name: kanidm-hermes-ui-oidc
-                    key: client-id
-              HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
-                valueFrom:
-                  secretKeyRef:
-                    name: kanidm-hermes-ui-oidc
-                    key: client-secret
-              TZ: Europe/Paris
-            envFrom:
-              - secretRef:
-                  name: hermes
-            args:
-              - dashboard
-              - --host
-              - "0.0.0.0"
-            resources:
-              # 7d usage sits well under the old 500m cpu request; memory
-              # request defaulted to the 1Gi limit — make it explicit.
-              requests:
-                cpu: 150m
-                memory: 512Mi
-              limits:
-                memory: 1Gi
-            ports:
-              - containerPort: &dashboard_port 9119
-                name: http
-                protocol: TCP
           codeserver:
             image:
               repository: ghcr.io/coder/code-server
@@ -244,11 +200,6 @@ spec:
             port: *codeserverPort
           a2a:
             port: *a2a_port
-      dashboard:
-        controller: hermes
-        ports:
-          http:
-            port: *dashboard_port
     route:
       app:
         hostnames: ["hermes.oxygn.dev"]
@@ -259,15 +210,6 @@ spec:
           - backendRefs:
               - identifier: app
                 port: webapp
-      dashboard:
-        hostnames: ["hermes-ui.oxygn.dev"]
-        parentRefs:
-          - name: envoy-internal
-            namespace: network
-        rules:
-          - backendRefs:
-              - identifier: dashboard
-                port: http
       codeserver:
         hostnames: ["hermes-code.oxygn.dev"]
         parentRefs:
