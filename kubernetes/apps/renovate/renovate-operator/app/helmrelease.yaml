@@ -11,6 +11,25 @@ spec:
   interval: 15m
   values:
     fullnameOverride: renovate-operator
+    auth:
+      oidc:
+        enabled: true
+        issuerUrl: https://idm.oxygn.dev/oauth2/openid/renovate-operator
+        clientId: renovate-operator
+        existingSecret: kanidm-renovate-operator-oidc
+        secretKey: client-secret
+        redirectUrl: https://renovate.oxygn.dev/auth/callback
+        additionalScopes:
+          - groups
+    # Members of the shared Kanidm admins group get write access; the rest
+    # of the users group gets read-only access to the dashboard and jobs.
+    authorization:
+      enabled: true
+      defaults:
+        adminGroups:
+          - admins@idm.oxygn.dev
+        readerGroups:
+          - users@idm.oxygn.dev
     route:
       enabled: true
       hostnames:

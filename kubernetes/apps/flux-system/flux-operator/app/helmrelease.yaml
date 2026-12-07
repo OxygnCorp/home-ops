@@ -9,6 +9,21 @@ spec:
     kind: OCIRepository
     name: flux-operator
   interval: 1h
+  # The oidc-kanidm/in-app component (parent Kustomization) creates this
+  # Secret through the Kanidm provision controller. Keep the references
+  # required so a provisioning failure is visible as a NotReady HelmRelease
+  # instead of installing an OAuth2 UI without credentials.
+  valuesFrom:
+    - kind: Secret
+      name: kanidm-flux-oidc
+      valuesKey: client-id
+      targetPath: web.config.authentication.oauth2.clientID
+      literal: true
+    - kind: Secret
+      name: kanidm-flux-oidc
+      valuesKey: client-secret
+      targetPath: web.config.authentication.oauth2.clientSecret
+      literal: true
   values:
     resources:
       requests:
@@ -21,11 +36,22 @@ spec:
       create: true
     web:
       config:
+        baseURL: https://flux.oxygn.dev
         authentication:
-          type: Anonymous
-          anonymous:
-            username: flux
-            groups:
-              - flux-admin
+          type: OAuth2
+          oauth2:
+            provider: OIDC
+            issuerURL: https://idm.oxygn.dev/oauth2/openid/flux
+            scopes:
+              - openid
+              - profile
+              - email
+              - groups
+            # Members of the shared Kanidm admins group get write access;
+            # every other authenticated user gets the read-only flux-user
+            # role. The admins group is created by the Kanidm bootstrap.
+            impersonation:
+              username: claims.email
+              groups: "has(claims.groups) && claims.groups.exists(g, g == 'admins@idm.oxygn.dev') ? ['flux-admin'] : ['flux-user']"
       networkPolicy:
         create: false

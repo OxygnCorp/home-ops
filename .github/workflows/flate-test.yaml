@@ -57,8 +57,24 @@ jobs:
             CLOUDFLARE_TUNNEL_ID: REVNTw==
           YAML
 
+      # kanidm-provision creates this Secret at runtime; flate only needs a
+      # structurally valid stand-in to render the required valuesFrom refs.
+      - name: Write Flux OIDC Secret stub
+        run: |
+          cat <<YAML > "$RUNNER_TEMP/flux-oidc-stub.yaml"
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: kanidm-flux-oidc
+            namespace: flux-system
+          type: Opaque
+          data:
+            client-id: Zmx1eA==
+            client-secret: $(date +%s%N | base64 -w0)
+          YAML
+
       - name: Run flate ks
-        run: flate test ks --path ./kubernetes/apps --supply "$RUNNER_TEMP/cloudflare-tunnel-id-stub.yaml" --cache-dir "$RUNNER_TEMP/flate-cache"
+        run: flate test ks --path ./kubernetes/apps --supply "$RUNNER_TEMP/cloudflare-tunnel-id-stub.yaml" --supply "$RUNNER_TEMP/flux-oidc-stub.yaml" --cache-dir "$RUNNER_TEMP/flate-cache"
 
       - name: Run flate hr
-        run: flate test hr --path ./kubernetes/apps --supply "$RUNNER_TEMP/cloudflare-tunnel-id-stub.yaml" --cache-dir "$RUNNER_TEMP/flate-cache"
+        run: flate test hr --path ./kubernetes/apps --supply "$RUNNER_TEMP/cloudflare-tunnel-id-stub.yaml" --supply "$RUNNER_TEMP/flux-oidc-stub.yaml" --cache-dir "$RUNNER_TEMP/flate-cache"
