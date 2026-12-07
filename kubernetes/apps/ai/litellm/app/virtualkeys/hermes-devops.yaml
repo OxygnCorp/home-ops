@@ -1,0 +1,34 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMVirtualKey
+metadata:
+  name: hermes-devops
+spec:
+  proxyRef: litellm
+  keyAlias: Hermes-devops
+  # Dedicated key for the hermes-devops instance (devclaw replacement).
+  # teamID mcp-devops gives it the same DevOps MCP server set devclaw had,
+  # while keeping provider calls attributable and revocable per instance.
+  teamID: mcp-devops
+  secretName: litellm-key-hermes-devops
+  secretKey: api-key
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/pushsecret_v1alpha1.json
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: hermes-devops
+spec:
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: onepassword
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: litellm-key-hermes-devops
+  data:
+    - match:
+        secretKey: api-key
+        remoteRef:
+          remoteKey: litellm
+          property: LITELLM_API_KEY_HERMES_DEVOPS
