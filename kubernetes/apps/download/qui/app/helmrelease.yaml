@@ -23,10 +23,17 @@ spec:
               QUI__HOST: 0.0.0.0
               QUI__PORT: &port 80
               QUI__LOG_LEVEL: INFO
+              # Local login remains a fallback; set
+              # QUI__OIDC_DISABLE_BUILT_IN_LOGIN=true to enforce SSO only.
+              QUI__OIDC_ENABLED: "true"
+              QUI__OIDC_ISSUER: https://idm.oxygn.dev/oauth2/openid/qui
+              QUI__OIDC_REDIRECT_URL: https://qui.oxygn.dev/api/auth/oidc/callback
               TZ: Europe/Paris
             envFrom:
               - secretRef:
                   name: "{{ .Release.Name }}-secret"
+              - secretRef:
+                  name: kanidm-qui-oidc
             probes:
               liveness:
                 enabled: true

@@ -66,6 +66,10 @@ spec:
     traffic:
       prometheusUrl: http://prometheus-operated.observability.svc.cluster.local:9090
 
+    # OIDC intentionally deferred: Radar has one auth mode for the UI and
+    # /mcp, so OIDC would also require a browser session from the litellm MCP
+    # client. Track upstream per-user API keys for MCP/CI/headless clients:
+    # https://github.com/skyhook-io/radar/issues/733
     auth:
       mode: none
 

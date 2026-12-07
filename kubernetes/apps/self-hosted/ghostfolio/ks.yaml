@@ -13,6 +13,7 @@ spec:
   components:
     - ../../../../components/dragonfly
     - ../../../../components/postgres
+    - ../../../../components/oidc-kanidm/in-app
   healthCheckExprs:
     - apiVersion: postgresql.cnpg.io/v1
       kind: Cluster
@@ -26,6 +27,14 @@ spec:
   postBuild:
     substitute:
       APP: ghostfolio
+      APP_NAMESPACE: self-hosted
+      DOMAIN: oxygn.dev
+      OIDC_CALLBACK: /api/auth/oidc/callback
+      OIDC_CLIENT_ID_KEY: OIDC_CLIENT_ID
+      OIDC_CLIENT_SECRET_KEY: OIDC_CLIENT_SECRET
+      OIDC_DISPLAY_NAME: Ghostfolio
+      OIDC_GROUP: users
+      SUBDOMAIN: finance
   prune: true
   sourceRef:
     kind: GitRepository

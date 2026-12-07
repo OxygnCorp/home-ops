@@ -11,6 +11,7 @@ spec:
   components:
     - ../../../../components/zeroscaler
     - ../../../../components/kopiur/backup
+    - ../../../../components/oidc-kanidm/in-app
   dependsOn:
     - name: kopiur
       namespace: kopiur-system
@@ -21,7 +22,15 @@ spec:
   postBuild:
     substitute:
       APP: qui
+      APP_NAMESPACE: download
+      DOMAIN: oxygn.dev
       KOPIUR_CAPACITY: 5Gi
+      OIDC_CALLBACK: /api/auth/oidc/callback
+      OIDC_CLIENT_ID_KEY: QUI__OIDC_CLIENT_ID
+      OIDC_CLIENT_SECRET_KEY: QUI__OIDC_CLIENT_SECRET
+      OIDC_DISPLAY_NAME: qui
+      OIDC_GROUP: users
+      SUBDOMAIN: qui
   prune: true
   sourceRef:
     kind: GitRepository
