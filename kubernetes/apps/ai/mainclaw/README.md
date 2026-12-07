@@ -3,7 +3,8 @@
 The personal OpenClaw gateway: one Discord bot (`@claw-assistant`) fronting
 several long-lived agents, each with its own workspace and sqlite database on a
 20Gi PVC. Models go through litellm, cluster access through the litellm MCP
-gateway. The DevOps-facing twin lives in [`../devclaw`](../devclaw).
+gateway. The DevOps assistant is the dedicated Hermes instance in
+[`../hermes-devops`](../hermes-devops).
 
 ## Per-agent model keys
 
@@ -110,10 +111,10 @@ probing the gateway origin `http://mainclaw.ai.svc.cluster.local:18789`
 for the card, which advertises `/a2a/v1`. The peer token selects the route,
 not the card skill.
 
-Outbound peers point at the LiteLLM broker: `hermes` and `hermes-foyer`
-(`/a2a/hermes-default`, `/a2a/hermes-foyer`) plus `devclaw`
-(`/a2a/devclaw-main`). Agents use the `message` tool with target
-`a2a:hermes`, `a2a:hermes-foyer` or `a2a:devclaw`; the outbound token is the
+Outbound peers point at the LiteLLM broker: `hermes`, `hermes-foyer` and
+`hermes-devops` (`/a2a/hermes-default`, `/a2a/hermes-foyer`,
+`/a2a/hermes-devops`). Agents use the `message` tool with target
+`a2a:hermes`, `a2a:hermes-foyer` or `a2a:hermes-devops`; the outbound token is the
 gateway-wide `LITELLM_API_KEY`, so outbound delegation is attributed to the
 global key, not the calling agent. Every agent shares that egress identity.
 The `token` field on outbound entries is an inert inbound stub required by

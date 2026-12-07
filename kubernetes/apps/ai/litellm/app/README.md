@@ -214,7 +214,7 @@ The MCP gateway is multiplexed by teams, mirroring the old toolhive groups:
 | Team (alias) | Virtual keys | MCP servers (`spec.mcpServers`) |
 | --- | --- | --- |
 | `mcp-apps` | `mainclaw` | `arr`, `seerr_mcp`, `teslamate`, `todoist_mcp`, `lightrag_mcp` (see note below) |
-| `mcp-devops` | `devclaw`, `opencode`, `hermes` | `context7`, `flux`, `github`, `grafana`, `konflate`, `radar`, `talos_mcp`, `unifi_network` |
+| `mcp-devops` | `hermes-devops`, `opencode`, `hermes` | `context7`, `flux`, `github`, `grafana`, `konflate`, `radar`, `talos_mcp`, `unifi_network` |
 
 Notes:
 
@@ -277,7 +277,7 @@ Patch procedure (pod curl + master key; run from a machine with cluster access):
 
 ```bash
 cd kubernetes/apps/ai/litellm/app
-for k in mainclaw devclaw opencode hermes; do
+for k in mainclaw hermes-devops opencode hermes; do
   KEY=$(kubectl get secret litellm-key-$k -n ai -o jsonpath='{.data.api-key}' | base64 -d)
   kubectl run litellm-key-update-$k --rm -i --restart=Never \
     --image=curlimages/curl -n ai -- \
@@ -343,10 +343,10 @@ search enabled.
 | `hermes-default` | Hermes | `http://hermes-app.ai.svc.cluster.local:9900` |
 | `hermes-foyer` | Hermes | `http://hermes-app.ai.svc.cluster.local:9900/foyer` |
 | `mainclaw-main`, `mainclaw-nova` | Mainclaw | `http://mainclaw.ai.svc.cluster.local:18789` (card advertises `/a2a/v1`) |
-| `devclaw-main` | Devclaw | `http://devclaw.ai.svc.cluster.local:18789` (card advertises `/a2a/v1`) |
+| `hermes-devops` | Hermes (devops instance) | `http://hermes-devops.ai.svc.cluster.local:9900` |
 
-Hermes names its Service `hermes-app`; the OpenClaw charts produce `mainclaw`
-and `devclaw` with no `-app` suffix. A wrong host makes card discovery fail at
+Hermes names its Services `hermes-app` (foyer/default) and `hermes-devops`;
+the OpenClaw chart produces `mainclaw` with no `-app` suffix. A wrong host makes card discovery fail at
 invocation, not at registration.
 
 The mainclaw specialists (`family`, `coach`, `finance`, `shopping`, `media`,
@@ -387,11 +387,10 @@ Operational notes:
   `KEY_MAINCLAW_NOVA`, `KEY_DEVCLAW_MAIN`,
   `LITELLM_API_KEY_HERMES_DEFAULT`, `LITELLM_API_KEY_HERMES_FOYER`) into the
   `A2A_*` env names consumed by `extraConfig.agents`. Hermes derives
-  `A2A_PEER_TOKENS` from its own two profile keys; OpenClaw inbound peers read
+  `A2A_PEER_TOKENS` from its own per-instance keys; OpenClaw inbound peers read
   the per-agent envs already injected for model traffic. OpenClaw outbound
-  peers reach Hermes (`hermes`, `hermes-foyer`) and the other OpenClaw
-  orchestrators (`devclaw` from mainclaw; `mainclaw-main`/`mainclaw-nova`
-  from devclaw). Each outbound entry still needs a `token` field by schema,
+  peers reach Hermes (`hermes`, `hermes-foyer`, `hermes-devops`) and the
+  other OpenClaw orchestrator (`mainclaw-nova` from mainclaw). Each outbound entry still needs a `token` field by schema,
   but it is an inert inbound stub taken from an existing pod env; only
   `outboundToken` (the gateway-wide `LITELLM_API_KEY`) is sent to LiteLLM.
   A missing key still
@@ -447,8 +446,8 @@ Operational notes:
   with a blocked `10.43.x.x` address. `user_url_allowed_hosts` is read from
   `general_settings`, not `litellm_settings` (the UI error text is
   misleading). This app allows `hermes-app.ai.svc.cluster.local:9900`,
-  `mainclaw.ai.svc.cluster.local:18789`, and
-  `devclaw.ai.svc.cluster.local:18789`; allowlisted hosts skip only the
+  `hermes-devops.ai.svc.cluster.local:9900`, and
+  `mainclaw.ai.svc.cluster.local:18789`; allowlisted hosts skip only the
   private-network check, while DNS resolution and rewriting to the resolved
   IP still apply. The allowlist is global across the proxy: it covers every
   `validate_url` call site (image/file URLs, client-supplied

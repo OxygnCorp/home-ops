@@ -1223,9 +1223,9 @@
           "url": "http://litellm.ai:4000/a2a/hermes-foyer",
           "outboundToken": "$${LITELLM_API_KEY}"
         },
-        "devclaw": {
+        "hermes-devops": {
           "token": "$${OPENCLAW_GATEWAY_TOKEN}",
-          "url": "http://litellm.ai:4000/a2a/devclaw-main",
+          "url": "http://litellm.ai:4000/a2a/hermes-devops",
           "outboundToken": "$${LITELLM_API_KEY}"
         }
       }
