@@ -82,10 +82,19 @@ Other recipes: `bulk people.csv`, `reset <user>`, `group-add`, `group-rm`,
   (oauth2-proxy or in-app flows), the gateways run a *single* replica with
   `strategy: Recreate` (see `envoy-gateway` EnvoyProxy); budget a short
   ingress blip during proxy image bumps instead of session churn.
-- Node drains on the node hosting kanidm are intentionally blocked by
-  `PodDisruptionBudget kanidm` (maxUnavailable: 0): Kanidm is the cluster's
-  only auth authority and 1 instance only. Lift it explicitly
-  (`kubectl patch pdb/kanidm ...`) for a planned drain.
+- Node drains on the node hosting kanidm are **allowed** by
+  `PodDisruptionBudget kanidm` (maxUnavailable: 1): Kanidm is the cluster's
+  only auth authority with 1 instance, but it is already unavailable on any
+  unplanned node loss regardless of the PDB, and the volume is replicated
+  `miroir-slow` — so blocking drains would only freeze node maintenance.
+  Budget one forced re-login bounce per drain (the async session store is
+  lost on restart).
+- Liveness kill loops (fixed, keep the shape): the DB sits on
+  network-replicated `miroir-slow` and `/status` can stall ~20s on an I/O
+  hiccup, so the probe uses a startup probe plus a deliberately loose
+  liveness (20s × 6) and a strict readiness. Tightening liveness back to
+  seconds-scale would restart the SPOF on every storage hiccup — a
+  whole-cluster auth outage for a process that was never dead.
 - `provision` pod crashlooping → `kanidm-provision-token` missing: add the
   `PROVISION_TOKEN` field to the 1Password item `kanidm` and `kubectl -n
   security annotate externalsecret kanidm-provision-token

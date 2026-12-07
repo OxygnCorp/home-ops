@@ -9,8 +9,8 @@ spec:
   # already unavailable on any unplanned node loss regardless of this
   # PDB. maxUnavailable: 1 lets planned drains/upgrades evict and
   # reschedule the pod (data lives on replicated miroir-slow storage);
-  # the real availability guard is QoS (requests == limits) plus the
-  # reschedule-to-another-node path. A drain does cost one forced
+  # availability on a drain comes from that reschedule path, the PDB
+  # only bounds how many pods go at once. A drain does cost one forced
   # re-login bounce (async session store is lost on restart, see the
   # HelmRelease memory comment).
   maxUnavailable: 1
