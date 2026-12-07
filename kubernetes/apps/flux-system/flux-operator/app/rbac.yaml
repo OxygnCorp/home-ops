@@ -1,4 +1,6 @@
 ---
+# The OIDC web config maps members of the shared Kanidm admins group to this
+# write-capable role, and every other authenticated user to flux-user below.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -10,4 +12,17 @@ subjects:
 roleRef:
   kind: ClusterRole
   name: flux-web-admin
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flux-user
+subjects:
+  - kind: Group
+    name: flux-user
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: flux-web-user
   apiGroup: rbac.authorization.k8s.io

@@ -86,8 +86,21 @@ jobs:
           data:
             CLOUDFLARE_TUNNEL_ID: REVNTw==
           YAML
+          # kanidm-provision creates this Secret at runtime; supply a stub so
+          # flate can render the Flux Operator HelmRelease valuesFrom refs.
+          cat <<YAML > /tmp/flux-oidc-stub.yaml
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: kanidm-flux-oidc
+            namespace: flux-system
+          type: Opaque
+          data:
+            client-id: Zmx1eA==
+            client-secret: $(date +%s%N | base64 -w0)
+          YAML
           echo 'images<<EOF' >> $GITHUB_OUTPUT
-          flate diff images -p ./kubernetes/flux/cluster -o json --supply /tmp/cloudflare-tunnel-id-stub.yaml >> $GITHUB_OUTPUT
+          flate diff images -p ./kubernetes/flux/cluster -o json --supply /tmp/cloudflare-tunnel-id-stub.yaml --supply /tmp/flux-oidc-stub.yaml >> $GITHUB_OUTPUT
           echo 'EOF' >> $GITHUB_OUTPUT
 
   pull:
