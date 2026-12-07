@@ -20,6 +20,7 @@ resources:
   - ./hermes.yaml
   - ./hermes-default.yaml
   - ./hermes-foyer.yaml
+  - ./hermes-devops.yaml
   - ./opencode.yaml
   - ./pr-review.yaml
   - ./memini.yaml
