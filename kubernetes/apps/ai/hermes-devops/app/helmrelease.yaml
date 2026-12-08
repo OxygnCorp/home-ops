@@ -45,6 +45,55 @@ spec:
                 envsubst < /opt/data/config.yaml > /opt/data/config.yaml.tmp
                 mv /opt/data/config.yaml.tmp /opt/data/config.yaml
                 chown 10000:10000 /opt/data/config.yaml
+                # Per-profile LiteLLM keys. Every fleet profile keeps its config
+                # on the PVC (/opt/data/profiles/<name>/config.yaml), outside
+                # Git, and used to hardcode the instance's key: all profiles
+                # shared the instance's gateway rights and a key rotation never
+                # reached them. Rewrite each provider key from the profile's own
+                # LITELLM_API_KEY_<PROFILE> env var, injected from 1Password by
+                # the ExternalSecret. Guarded twice: a missing config, or a
+                # field the ExternalSecret has not synced yet, leaves that
+                # profile on its previous (still valid) key instead of taking
+                # the pod down. Those names are absent from the Flux
+                # postBuild.substitute map, so `$` reaches the shell untouched
+                # (same as PLUGIN_DIR below).
+                for profile_dir in /opt/data/profiles/*/; do
+                  [ -d "$profile_dir" ] || continue
+                  profile=$(basename "$profile_dir")
+                  profile_var="LITELLM_API_KEY_$(printf '%s' "$profile" | tr 'a-z-' 'A-Z_')"
+                  profile_config="${profile_dir}config.yaml"
+                  if [ ! -f "$profile_config" ]; then
+                    echo "profile ${profile}: no config.yaml, key untouched"
+                    continue
+                  fi
+                  profile_key=$(printenv "$profile_var" || true)
+                  if [ -z "$profile_key" ]; then
+                    echo "profile ${profile}: ${profile_var} empty or absent, key untouched"
+                    continue
+                  fi
+                  # Only touch profiles that actually route through the LiteLLM
+                  # gateway; anything else keeps whatever credentials it has.
+                  if ! grep -q 'litellm' "$profile_config"; then
+                    echo "profile ${profile}: no litellm provider, key untouched"
+                    continue
+                  fi
+                  # The rewrite is gateway-wide by design (every api_key in a
+                  # fleet profile points at LiteLLM). Count them so a profile
+                  # that grew a second, non-LiteLLM provider shows up in the log.
+                  api_key_lines=$(grep -c '^\([[:space:]]*\)api_key:' "$profile_config" || true)
+                  # Same technique as the foyer profile: write the variable
+                  # reference, not the value, so the secret never appears in an
+                  # argument list; envsubst then expands that one variable only,
+                  # leaving any other $VAR the profile config may contain.
+                  # `$` + name (never the braced form) so Flux's strict postBuild
+                  # substitution parser sees no braced variable in this script.
+                  sed "s|^\([[:space:]]*api_key:\).*|\1 \$$profile_var|" "$profile_config" > "${profile_config}.tmp"
+                  envsubst "\$$profile_var" < "${profile_config}.tmp" > "${profile_config}.next"
+                  mv "${profile_config}.next" "$profile_config"
+                  rm -f "${profile_config}.tmp"
+                  chown 10000:10000 "$profile_config"
+                  echo "profile ${profile}: LiteLLM key refreshed from ${profile_var} (${api_key_lines} api_key line(s))"
+                done
                 mkdir -p /opt/data/workspace
                 chown 10000:10000 /opt/data/workspace
                 # Keep the kopia ignore list at the PVC root so kopiur
