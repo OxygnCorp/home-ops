@@ -375,10 +375,18 @@ its own state and a rotation in 1Password would never reach the MCP identity
 while the `api_key:` line kept moving. Position also protects a profile that
 declares a second MCP server with its own token: that header sits under another
 child of `mcp_servers` and is left alone, and is reported as
-`kept N Authorization line(s) outside mcp_servers.litellm`. A profile with no
-gateway header at all logs `no mcp_servers.litellm.headers.Authorization line,
-MCP identity unchanged` — that line means the profile is still shared, not
-scoped.
+`kept N Authorization line(s) outside mcp_servers.litellm`. Keys are matched
+with optional quotes and trailing comments, and each step is anchored to the
+direct child indentation, because these files are hand-edited on the PVC; a
+`mcp_servers` or `litellm:` in an unusual form (flow mapping, anchor) is
+reported rather than guessed at. Only a single-line `Bearer` value is
+rewritten: a multi-line plain scalar or a block scalar keeps its token and logs
+`gateway Authorization not in a single-line Bearer form` — replacing the first
+line of those would silently break the token. A profile with no gateway header
+at all logs `no mcp_servers.litellm.headers.Authorization line, MCP identity
+unchanged`, and one where the block exists but the header does not logs
+`mcp_servers.litellm found but no usable headers.Authorization line`. Either
+line means the profile is still shared, not scoped.
 
 **Team lists only bind if no server is open to all keys.** litellm builds the
 allowlist as `team servers ∪ every server flagged allow_all_keys`

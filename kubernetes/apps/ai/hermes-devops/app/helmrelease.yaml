@@ -151,6 +151,14 @@ spec:
                   # api_key line kept moving. Position also protects a profile
                   # that registers a second MCP server with its own token:
                   # that header sits under another child of mcp_servers.
+                  # Keys are matched with optional quotes and trailing comments
+                  # (these files are hand-edited on the PVC), and each step is
+                  # anchored to the *direct* child indentation, so a nested
+                  # "litellm:" or "Authorization:" cannot be captured. The
+                  # bearer is only rewritten when its value is a single-line
+                  # Bearer token: a multi-line plain scalar or a block scalar
+                  # is left untouched and reported, because replacing the first
+                  # line of those would silently invalidate the token.
                   auth_result=$(awk -v var="$profile_var" -v out="$profile_config".tmp '
                     function lead(s) {
                       if (match(s, /^[[:space:]]*/)) return substr(s, 1, RLENGTH)
@@ -160,47 +168,104 @@ spec:
                       match(s, /^[[:space:]]*/)
                       return RLENGTH
                     }
-                    BEGIN { i_ms = -1; i_srv = -1; i_hdr = -1 }
+                    # value part of "key: value", quotes and trailing comment
+                    # stripped; empty means the key opens a nested block
+                    function tail(s, r) {
+                      r = s
+                      sub(/^[[:space:]]*["\047]?[A-Za-z0-9_.-]+["\047]?[[:space:]]*:/, "", r)
+                      sub(/[[:space:]]+#.*$/, "", r)
+                      gsub(/^[[:space:]]+|[[:space:]]+$/, "", r)
+                      gsub(/["\047]/, "", r)
+                      return r
+                    }
+                    BEGIN { i_ms = -1; i_srv = -1; i_hdr = -1; i_c1 = -1; i_c2 = -1; i_c3 = -1; pending = 0 }
                     {
+                      # flush a deferred Authorization line: only a continuation
+                      # line (more indented) proves the value spans several lines
+                      if (pending) {
+                        if ($0 !~ /^[[:space:]]*$/ && ind($0) > i_auth) {
+                          print orig > out
+                          odd_count++
+                        } else {
+                          printf "%s%s\n", rewritten, cr > out
+                          done_count++
+                        }
+                        pending = 0
+                      }
                       if ($0 ~ /^[[:space:]]*$/) { print > out; next }
                       i = ind($0)
                       # close the frames this line has dedented out of
-                      if (i_hdr >= 0 && i <= i_hdr) i_hdr = -1
-                      if (i_srv >= 0 && i <= i_srv) { i_srv = -1; i_hdr = -1 }
-                      if (i_ms >= 0 && i <= i_ms) { i_ms = -1; i_srv = -1; i_hdr = -1 }
+                      if (i_hdr >= 0 && i <= i_hdr) { i_hdr = -1; i_c3 = -1 }
+                      if (i_srv >= 0 && i <= i_srv) { i_srv = -1; i_hdr = -1; i_c2 = -1; i_c3 = -1 }
+                      if (i_ms >= 0 && i <= i_ms) { i_ms = -1; i_srv = -1; i_hdr = -1; i_c1 = -1; i_c2 = -1; i_c3 = -1 }
                       if ($0 ~ /^[[:space:]]*api_key:/) {
-                        printf "%sapi_key: $%s\n", lead($0), var > out
+                        # keep a CRLF file CRLF: the key line is replaced whole
+                        cr = ($0 ~ /\r$/) ? "\r" : ""
+                        printf "%sapi_key: $%s%s\n", lead($0), var, cr > out
                         next
                       }
-                      if (i_ms < 0 && $0 ~ /^[[:space:]]*mcp_servers:[[:space:]]*$/) {
-                        i_ms = i
+                      if (i_ms < 0 && $0 ~ /^[[:space:]]*["\047]?mcp_servers["\047]?[[:space:]]*:/) {
+                        if (tail($0) == "") { i_ms = i; i_c1 = -1; seen_struct++ }
                         print > out
                         next
                       }
-                      if (i_ms >= 0 && i_srv < 0 && i > i_ms && $0 ~ /^[[:space:]]*litellm:[[:space:]]*$/) {
-                        i_srv = i
-                        print > out
-                        next
+                      if (i_ms >= 0 && i_srv < 0 && i > i_ms) {
+                        if (i_c1 < 0) i_c1 = i
+                        if (i == i_c1 && $0 ~ /^[[:space:]]*["\047]?litellm["\047]?[[:space:]]*:/) {
+                          if (tail($0) == "") { i_srv = i; i_c2 = -1; seen_struct++ }
+                          else seen_odd++
+                          print > out
+                          next
+                        }
                       }
-                      if (i_srv >= 0 && i_hdr < 0 && i > i_srv && $0 ~ /^[[:space:]]*headers:[[:space:]]*$/) {
-                        i_hdr = i
-                        print > out
-                        next
+                      if (i_srv >= 0 && i_hdr < 0 && i > i_srv) {
+                        if (i_c2 < 0) i_c2 = i
+                        if (i == i_c2 && $0 ~ /^[[:space:]]*["\047]?headers["\047]?[[:space:]]*:/) {
+                          if (tail($0) == "") { i_hdr = i; i_c3 = -1 }
+                          print > out
+                          next
+                        }
                       }
-                      if (i_hdr >= 0 && i > i_hdr && match($0, /^[[:space:]]*Authorization:[[:space:]]*/)) {
-                        printf "%sBearer $%s\n", substr($0, 1, RLENGTH), var > out
-                        done_count++
-                        next
+                      if (i_hdr >= 0 && i > i_hdr) {
+                        if (i_c3 < 0) i_c3 = i
+                        if (i == i_c3 && $0 ~ /^[[:space:]]*["\047]?Authorization["\047]?[[:space:]]*:/) {
+                          if (tail($0) ~ /^Bearer([[:space:]]+[^[:space:]]+)?$/) {
+                            orig = $0
+                            i_auth = i
+                            cr = ($0 ~ /\r$/) ? "\r" : ""
+                            rewritten = lead($0) "Authorization: Bearer $" var
+                            pending = 1
+                            next
+                          }
+                          odd_count++
+                          print > out
+                          next
+                        }
                       }
-                      if ($0 ~ /^[[:space:]]*Authorization:/) kept_count++
+                      if ($0 ~ /^[[:space:]]*["\047]?Authorization["\047]?[[:space:]]*:/) kept_count++
                       print > out
                     }
-                    END { printf "%d %d\n", done_count + 0, kept_count + 0 }
+                    END {
+                      if (pending) {
+                        printf "%s%s\n", rewritten, cr > out
+                        done_count++
+                      }
+                      printf "%d %d %d %d\n", done_count + 0, kept_count + 0, odd_count + 0, seen_struct + 0
+                    }
                   ' "$profile_config")
                   auth_done=$(printf '%s' "$auth_result" | cut -d' ' -f1)
                   auth_kept=$(printf '%s' "$auth_result" | cut -d' ' -f2)
-                  if [ "$auth_done" -eq 0 ]; then
-                    echo "profile $profile: no mcp_servers.litellm.headers.Authorization line, MCP identity unchanged"
+                  auth_odd=$(printf '%s' "$auth_result" | cut -d' ' -f3)
+                  auth_struct=$(printf '%s' "$auth_result" | cut -d' ' -f4)
+                  if [ "$auth_done" -eq 0 ] && [ "$auth_odd" -eq 0 ]; then
+                    if [ "$auth_struct" -gt 0 ]; then
+                      echo "profile $profile: mcp_servers.litellm found but no usable headers.Authorization line, MCP identity unchanged"
+                    else
+                      echo "profile $profile: no mcp_servers.litellm.headers.Authorization line, MCP identity unchanged"
+                    fi
+                  fi
+                  if [ "$auth_odd" -gt 0 ]; then
+                    echo "WARN profile $profile: gateway Authorization not in a single-line Bearer form (multi-line or block scalar), left untouched"
                   fi
                   if [ "$auth_kept" -gt 0 ]; then
                     echo "WARN profile $profile: kept $auth_kept Authorization line(s) outside mcp_servers.litellm"
