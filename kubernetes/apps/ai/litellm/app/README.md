@@ -367,20 +367,27 @@ first; the MCP header inherited the instance-wide `LITELLM_API_KEY`, so the
 whole fleet reached the gateway as **one** identity and the team split enforced
 nothing (found in production: the `trends` profile could call
 `radar-apply_resource` and `github-merge_pull_request`). The init loop now
-rewrites both lines from the same `LITELLM_API_KEY_<PROFILE>` variable, and logs
-`no MCP Authorization line, gateway identity stays the instance key` when a
-profile has no header of its own — that log line means the profile is still
-shared, not scoped.
+rewrites both lines from the same `LITELLM_API_KEY_<PROFILE>` variable. The
+header is matched on its *value*, not on being a Bearer line: a profile may
+declare a second MCP server with its own token, and that one must survive —
+overwriting it would break that server *and* send the gateway key to a third
+party. Only a header holding the instance key, a `LITELLM_API_KEY` reference,
+or an empty value is rewritten; anything else is reported as
+`kept N Bearer line(s) that do not carry the gateway key`. A profile with no
+gateway header at all logs `no gateway Bearer header found, MCP identity
+unchanged` — that line means the profile is still shared, not scoped.
 
 **Team lists only bind if no server is open to all keys.** litellm builds the
 allowlist as `team servers ∪ every server flagged allow_all_keys`
 (`mcp_server_manager.py`, `operator_open_server_ids`), with no scope check on
 the second part: a single `allow_all_keys: true` row re-opens every profile to
-that server. `radar`, `github` and `grafana` therefore pin
-`params.allow_all_keys: false` in this directory. If a future server is created
-through the UI or the API with that flag on, every team list silently stops
-mattering — check with `/mcp/servers` or `/key/info` after any manual server
-creation.
+that server. `radar`, `github` and `grafana` — the three that write — pin
+`params.allow_all_keys: false` so an edit through the UI or the API cannot flip
+them back open. That pin is defence in depth, not the whole guard: a server row
+created outside this directory is not covered by it, so after any manual server
+creation `GET /mcp/servers` (or `/key/info` on a `fleet-meta` key) must still
+show zero servers for a team that lists none. Only that audit catches an
+out-of-band row; a pin cannot.
 
 A missing profile config, or an env var that never reached the pod, leaves that
 profile on its previous (still valid) key and the pod starts. That guard is

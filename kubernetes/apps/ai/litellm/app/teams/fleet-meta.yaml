@@ -12,10 +12,11 @@
 # means this level does not restrict" -> `server_ids=()`, `scope="unscoped"`.
 # The server list is that empty set unioned with the OPEN channels:
 # `allow_all_keys` servers and the caller's own BYOM submissions. So zero
-# servers holds only while (a) no LiteLLMMCPServer sets `allow_all_keys` — the
-# operator CRD exposes no such field today — and (b) this key submits no BYOM
-# server. Do NOT add an admin role or a `user_id`: `admin_view_unscoped` is the
-# other path that would resolve every server.
+# servers holds only while (a) no LiteLLMMCPServer is flagged
+# `allow_all_keys: true` — `spec.params` is a free-form map (preserve-unknown-fields),
+# so pin `params.allow_all_keys: false` on every server added here — and (b) this
+# key submits no BYOM server. Do NOT add an admin role or a `user_id`:
+# `admin_view_unscoped` is the other path that would resolve every server.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMTeam
 metadata:

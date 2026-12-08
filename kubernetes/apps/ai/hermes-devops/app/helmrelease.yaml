@@ -141,18 +141,55 @@ spec:
                   # bearer. The MCP header used to inherit the instance-wide
                   # LITELLM_API_KEY, so every profile reached the gateway with
                   # the same identity and the team split enforced nothing.
-                  auth_lines=$(grep -c '^[[:space:]]*Authorization:.*Bearer' "$profile_config" || true)
-                  if [ "$auth_lines" -eq 0 ]; then
-                    echo "profile $profile: no MCP Authorization line, gateway identity stays the instance key"
+                  # The MCP header must be matched on its *value*, not on the
+                  # fact that it is a Bearer line: a profile may register a
+                  # second MCP server with its own token, and rewriting that
+                  # one would break the server while sending our gateway key
+                  # to a third party. Only the instance key, a reference to
+                  # LITELLM_API_KEY, or an empty value belong to the gateway.
+                  auth_result=$(awk -v var="$profile_var" -v out="$profile_config".tmp '
+                    function lead(s) {
+                      if (match(s, /^[[:space:]]*/)) return substr(s, 1, RLENGTH)
+                      return ""
+                    }
+                    {
+                      if (match($0, /^[[:space:]]*api_key:/)) {
+                        printf "%sapi_key: $%s\n", lead($0), var > out
+                        next
+                      }
+                      if (match($0, /^[[:space:]]*Authorization:[[:space:]]*/)) {
+                        prefix = substr($0, 1, RLENGTH)
+                        value = substr($0, RLENGTH + 1)
+                        gsub(/["\047]/, "", value)
+                        gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+                        if (value == "Bearer" || value ~ /^Bearer[[:space:]]/) {
+                          token = value
+                          sub(/^Bearer[[:space:]]*/, "", token)
+                          if (token == "" || token == ENVIRON["LITELLM_API_KEY"] || index(token, "LITELLM_API_KEY") > 0) {
+                            printf "%sBearer $%s\n", prefix, var > out
+                            done_count++
+                            next
+                          }
+                          kept_count++
+                        }
+                      }
+                      print > out
+                    }
+                    END { printf "%d %d\n", done_count + 0, kept_count + 0 }
+                  ' "$profile_config")
+                  auth_done=$(printf '%s' "$auth_result" | cut -d' ' -f1)
+                  auth_kept=$(printf '%s' "$auth_result" | cut -d' ' -f2)
+                  if [ "$auth_done" -eq 0 ]; then
+                    echo "profile $profile: no gateway Bearer header found, MCP identity unchanged"
                   fi
-                  sed_prog='s|^\([[:space:]]*api_key:\).*|\1 $'"$profile_var"'|'
-                  auth_prog='s|^\([[:space:]]*\)Authorization:.*Bearer.*|\1Authorization: Bearer $'"$profile_var"'|'
-                  sed -e "$sed_prog" -e "$auth_prog" "$profile_config" > "$profile_config".tmp
+                  if [ "$auth_kept" -gt 0 ]; then
+                    echo "WARN profile $profile: kept $auth_kept Bearer line(s) that do not carry the gateway key"
+                  fi
                   envsubst '$'"$profile_var" < "$profile_config".tmp > "$profile_config".next
                   mv "$profile_config".next "$profile_config"
                   rm -f "$profile_config".tmp
                   chown 10000:10000 "$profile_config"
-                  echo "profile $profile: LiteLLM key refreshed from $profile_var ($api_key_lines api_key line(s), $auth_lines MCP Authorization line(s))"
+                  echo "profile $profile: LiteLLM key refreshed from $profile_var ($api_key_lines api_key line(s), $auth_done gateway MCP Authorization line(s))"
                 done
                 umask 022
                 mkdir -p /opt/data/workspace
