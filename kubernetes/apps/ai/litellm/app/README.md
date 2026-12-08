@@ -340,11 +340,18 @@ ever committed: `virtualkeys/README.md` applies unchanged.
 directories under `/opt/data/profiles/<name>/` on the `hermes-devops` PVC, i.e.
 their `config.yaml` is *not* in Git and each still carried the instance's own
 key. The instance's `ExternalSecret` (`ai/hermes-devops/app/externalsecret.yaml`)
-now maps every `KEY_FLEET_*` field to `LITELLM_API_KEY_<PROFILE>`
-(`LITELLM_API_KEY` and `LITELLM_API_KEY_DEVOPS` both get `KEY_FLEET_DEVOPS`), and
-its init container rewrites the `api_key:` of each profile config from that env
-var at every pod start, expanding only that one variable so other `$VAR`
-references in a user-edited profile are left alone. The script uses the bare
+maps every `KEY_FLEET_*` field to `LITELLM_API_KEY_<PROFILE>`, and its init
+container rewrites the `api_key:` of each profile config from that env var at
+every pod start, expanding only that one variable so other `$VAR` references in
+a user-edited profile are left alone.
+
+`LITELLM_API_KEY` (the default profile, i.e. `/opt/data/config.yaml`) is the
+exception: it keeps the long-lived `hermes-devops` virtual key and its
+`mcp-devops` team, so the runtime already in service did not change identity
+with the split. Only the profile directories carry a fleet key — `devops` gets
+`KEY_FLEET_DEVOPS` like the other four, via the `LITELLM_API_KEY_DEVOPS` alias.
+A2A follows the default profile: `A2A_PEER_TOKENS` here and `A2A_HERMES_DEVOPS`
+in `ai/litellm/app/externalsecret.yaml` both present that same key. The script uses the bare
 `$VAR` form everywhere: Flux expands braced references at `postBuild` time and
 replaces unknown names with an empty string, which would quietly turn the loop
 into a no-op (verified against `fluxcd/pkg/envsubst`; the memini block in the
