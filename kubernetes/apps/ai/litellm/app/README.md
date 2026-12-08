@@ -336,6 +336,38 @@ next to each `LiteLLMVirtualKey` (≤1h after reconcile). Consumers read the
 in-cluster Secret `litellm-key-fleet-<profile>` (`api-key`). No key value is
 ever committed: `virtualkeys/README.md` applies unchanged.
 
+**Where the profiles pick the keys up.** The five profiles run as extra
+directories under `/opt/data/profiles/<name>/` on the `hermes-devops` PVC, i.e.
+their `config.yaml` is *not* in Git and each still carried the instance's own
+key. The instance's `ExternalSecret` (`ai/hermes-devops/app/externalsecret.yaml`)
+now maps every `KEY_FLEET_*` field to `LITELLM_API_KEY_<PROFILE>`
+(`LITELLM_API_KEY` and `LITELLM_API_KEY_DEVOPS` both get `KEY_FLEET_DEVOPS`), and
+its init container rewrites the `api_key:` of each profile config from that env
+var at every pod start, expanding only that one variable so other `$VAR`
+references in a user-edited profile are left alone. The script uses the bare
+`$VAR` form everywhere: Flux expands braced references at `postBuild` time and
+replaces unknown names with an empty string, which would quietly turn the loop
+into a no-op (verified against `fluxcd/pkg/envsubst`; the memini block in the
+same script relies on the same rule).
+
+A missing profile config, or an env var that never reached the pod, leaves that
+profile on its previous (still valid) key and the pod starts. That guard is
+*not* a substitute for the field existing in 1Password: the `ExternalSecret`
+declares its keys under `data[]`, which is all-or-nothing — one missing
+`KEY_FLEET_*` property makes the whole sync fail (`SecretSyncedError`), freezing
+the entire Secret (Discord, `GH_TOKEN`, memini…) at its last version, and on a
+fresh bootstrap the Secret is never created, so the pod dies on
+`CreateContainerConfigError` before any init container runs. After editing the
+1Password item, check `kubectl get externalsecret hermes-devops -n ai` reports
+`SecretSynced`. The pod then picks the new key up on its own: the controller
+carries `reloader.stakater.com/auto: "true"`, so a Secret update rolls it
+without a manual restart. Consequences worth remembering: a new
+profile needs a `KEY_FLEET_*` field **and** a matching `LITELLM_API_KEY_<NAME>`
+line to be wired; the profile's provider block must point at the same LiteLLM
+gateway; and `devops` is special only in that the instance itself (A2A agent
+`hermes-devops`, Discord, A2A peer token) also uses its key, so
+`A2A_HERMES_DEVOPS` in this app's `externalsecret.yaml` has to keep tracking it.
+
 **Negative tests (run after merge, from a machine with cluster access).** Each
 block uses one key; `$MASTER_KEY` is the `LITELLM_MASTER_KEY` 1Password field.
 

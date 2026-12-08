@@ -45,6 +45,106 @@ spec:
                 envsubst < /opt/data/config.yaml > /opt/data/config.yaml.tmp
                 mv /opt/data/config.yaml.tmp /opt/data/config.yaml
                 chown 10000:10000 /opt/data/config.yaml
+                # Per-profile LiteLLM keys. Every fleet profile keeps its config
+                # on the PVC (/opt/data/profiles/<name>/config.yaml), outside
+                # Git, and used to hardcode the instance's key: all profiles
+                # shared the instance's gateway rights and a key rotation never
+                # reached them. Rewrite each provider key from the profile's own
+                # LITELLM_API_KEY_<PROFILE> env var, injected from 1Password by
+                # the ExternalSecret. Guarded twice: a missing config, or a
+                # variable the ExternalSecret has not synced yet, leaves that
+                # profile on its previous (still valid) key instead of taking
+                # the pod down.
+                #
+                # Every shell reference below is the BARE form: Flux postBuild
+                # only rewrites the braced form, and a braced name that is not
+                # in the substitute map is replaced by an empty string, which
+                # would silently turn this loop into a no-op. Verified against
+                # fluxcd/pkg/envsubst; PLUGIN_DIR below relies on the same rule.
+                # A comment is not a safety net, so the path guard inside the
+                # loop turns a reintroduced brace into a hard pod failure
+                # instead of a silent stale key.
+                #
+                # .next holds the expanded key in plaintext; the trap keeps a
+                # failed or interrupted run from leaving it behind on the PVC.
+                profile_config=""
+                cleanup_profile_tmp() {
+                  if [ -n "$profile_config" ]; then
+                    rm -f "$profile_config".tmp "$profile_config".next
+                  fi
+                }
+                trap cleanup_profile_tmp EXIT
+                trap 'exit 130' INT
+                trap 'exit 143' TERM
+                umask 077
+                seen_profile_vars=" "
+                for profile_dir in /opt/data/profiles/*/; do
+                  [ -d "$profile_dir" ] || continue
+                  profile=$(basename "$profile_dir")
+                  case "$profile" in *[!A-Za-z0-9_-]*)
+                    echo "profile $profile: unsupported dir name, key untouched"
+                    continue
+                    ;;
+                  esac
+                  profile_var="LITELLM_API_KEY_$(printf '%s' "$profile" | tr 'a-z-' 'A-Z_')"
+                  # Concatenation instead of braces, so Flux has nothing to eat.
+                  profile_config="$profile_dir"config.yaml
+                  # Executable guard on the line above: if postBuild ever eats a
+                  # reference again, fail loudly here rather than report "no
+                  # config.yaml" for every profile and keep every stale key.
+                  case "$profile_config" in /opt/data/profiles/*/*.yaml) ;; *)
+                    echo "BUG: profile path mangled by manifest substitution: '$profile_config'"
+                    exit 1
+                    ;;
+                  esac
+                  # dev-ops and dev_ops both map to the same variable name, so
+                  # two profiles would silently share one gateway identity.
+                  case "$seen_profile_vars" in *" $profile_var "*)
+                    echo "WARN profile $profile: $profile_var already used by another profile"
+                    ;;
+                  esac
+                  seen_profile_vars="$seen_profile_vars$profile_var "
+                  # A crashed run may leave a partial file holding the plaintext
+                  # key; drop leftovers before touching the profile again.
+                  rm -f "$profile_config".tmp "$profile_config".next
+                  if [ ! -f "$profile_config" ]; then
+                    echo "profile $profile: no config.yaml, key untouched"
+                    continue
+                  fi
+                  profile_key=$(printenv "$profile_var" || true)
+                  if [ -z "$profile_key" ]; then
+                    echo "profile $profile: $profile_var empty or absent, key untouched"
+                    continue
+                  fi
+                  # Only touch profiles that actually route through the LiteLLM
+                  # gateway; anything else keeps whatever credentials it has.
+                  if ! grep -q 'litellm' "$profile_config"; then
+                    echo "profile $profile: no litellm provider, key untouched"
+                    continue
+                  fi
+                  # The rewrite is gateway-wide by design (every api_key in a
+                  # fleet profile points at LiteLLM). Shout when a profile has
+                  # more than one, so a second non-LiteLLM provider is visible
+                  # in the log instead of being overwritten in silence.
+                  api_key_lines=$(grep -c '^[[:space:]]*api_key:' "$profile_config" || true)
+                  if [ "$api_key_lines" -gt 1 ]; then
+                    echo "WARN profile $profile: $api_key_lines api_key lines, all set to the gateway key"
+                  fi
+                  # Write the variable reference, not the value, so the secret
+                  # never appears in an argument list; envsubst then expands
+                  # that one variable only, leaving any other $VAR the profile
+                  # config may contain. The name is glued from two quoted parts
+                  # so Flux sees no braced variable and the shell still expands
+                  # it (sed would otherwise get the literal text).
+                  sed_prog='s|^\([[:space:]]*api_key:\).*|\1 $'"$profile_var"'|'
+                  sed "$sed_prog" "$profile_config" > "$profile_config".tmp
+                  envsubst '$'"$profile_var" < "$profile_config".tmp > "$profile_config".next
+                  mv "$profile_config".next "$profile_config"
+                  rm -f "$profile_config".tmp
+                  chown 10000:10000 "$profile_config"
+                  echo "profile $profile: LiteLLM key refreshed from $profile_var ($api_key_lines api_key line(s))"
+                done
+                umask 022
                 mkdir -p /opt/data/workspace
                 chown 10000:10000 /opt/data/workspace
                 # Keep the kopia ignore list at the PVC root so kopiur
