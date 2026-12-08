@@ -30,6 +30,8 @@ spec:
       allow_sign_up: "true"
       login_attribute_path: preferred_username
       name_attribute_path: name
+    database:
+      wal: "true"
     log:
       mode: console
     metrics:
@@ -74,6 +76,20 @@ spec:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
                 capabilities: {drop: ["ALL"]}
+              readinessProbe:
+                httpGet:
+                  path: /api/health
+                  port: 3000
+                periodSeconds: 10
+                timeoutSeconds: 5
+                failureThreshold: 5
+                successThreshold: 1
+              startupProbe:
+                httpGet:
+                  path: /api/health
+                  port: 3000
+                periodSeconds: 5
+                failureThreshold: 24
           securityContext:
             runAsNonRoot: true
             runAsUser: 1024
