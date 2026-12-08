@@ -7,11 +7,15 @@
 # The team exists (rather than leaving the key team-less like `memini`) so the
 # emptiness is explicit and reviewable, and so a budget can be attached later.
 # How the empty list resolves, verified in litellm v1.110.4
-# (auth/user_api_key_auth_mcp.py `get_mcp_server_access`): key_set and team_set
-# are both empty, `if not team_set: base = key_set` -> `()` and the access
-# object is `scope="scoped"` — no server, not "all servers". Do NOT add an
-# admin role or a user_id to this key: `admin_view_unscoped` is the one path
-# that turns an empty scope into every server.
+# (`litellm/proxy/mcp_server/auth/user_api_key_auth_mcp.py`
+# `get_mcp_server_access`): key_set and team_set both empty, and "an empty set
+# means this level does not restrict" -> `server_ids=()`, `scope="unscoped"`.
+# The server list is that empty set unioned with the OPEN channels:
+# `allow_all_keys` servers and the caller's own BYOM submissions. So zero
+# servers holds only while (a) no LiteLLMMCPServer sets `allow_all_keys` — the
+# operator CRD exposes no such field today — and (b) this key submits no BYOM
+# server. Do NOT add an admin role or a `user_id`: `admin_view_unscoped` is the
+# other path that would resolve every server.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMTeam
 metadata:

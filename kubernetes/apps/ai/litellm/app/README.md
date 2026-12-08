@@ -280,7 +280,7 @@ or revokes them.
 | `radar_ro` | the *same* Radar Deployment, at `/mcp-readonly` (native read-only endpoint, 29 tools) | the write tools do not exist in that endpoint: no `apply_resource`, `delete_resource`, `patch_resource`, `manage_*` |
 | `github_ro` | a second `github-mcp-server` pod with `--read-only` | every write tool removed by the binary itself |
 | `github_write` | a second `github-mcp-server` pod with `--exclude-tools=merge_pull_request` | `merge_pull_request` absent from the catalogue; `create_branch`/`create_pull_request` stay |
-| `grafana_ro` | the existing `grafana-mcp` SSE endpoint, filtered by `spec.params.disallowed_tools` | 19 mutating tools blacklisted, including the generic `grafana_api_request` escape hatch |
+| `grafana_ro` | the existing `grafana-mcp` SSE endpoint, filtered by `spec.params.disallowed_tools` | 30 mutating tools blacklisted, including the generic `grafana_api_request` escape hatch and every write tool of the *default-disabled* categories (`agento11y_manage_*`, `*_notebook`), so a future category change cannot silently open a write path |
 
 Why no `radar-ro` Deployment + read-only ServiceAccount: the measured Radar pod
 is ~1.33 GiB RSS, and a second copy buys an identity-level boundary
@@ -290,7 +290,10 @@ is ~1.33 GiB RSS, and a second copy buys an identity-level boundary
 surface guarantee, not a compromised-process guarantee; `diagnose` (creates
 probe pods) and `get_helm_release` (`include: values` renders release values)
 are blacklisted on top of the endpoint. Re-check `/mcp-readonly` `tools/list`
-on every Radar upgrade.
+on every Radar upgrade — 29 tools on 1.23.1, and nothing enforces that at build
+time. `fleet-devops` keeps both `radar` and `radar_ro`, so its catalogue lists
+the ~27 read tools twice (once per prefix): context cost on every devops call,
+not privilege, and it lets routine reads use the narrower surface.
 
 **`mcp_tool_call` is not a bypass.** The generic relay resolves the server that
 owns the requested tool, then enforces the caller's allowlist:
@@ -307,11 +310,24 @@ tool at all. There is no gateway-side per-tool allowlist in the operator CRDs
 exposes `mcpToolsets` and no toolset CRD is installed), which is exactly why the
 split is done with two server instances instead.
 
-**`fleet-meta` gets zero tools.** The team's `mcpServers` is explicitly empty;
-with key and team both empty, `get_mcp_server_access` resolves to `()`
-(`scope="scoped"`), not "all servers". The one path that would widen it is
-`admin_view_unscoped` (admin role, no team, no explicit key scope): never give
-this key an admin role or a `userID`.
+Residual risk: both GitHub instances authenticate with the same write-capable
+PAT (the shared `toolhive-github` Secret), so `github_ro`'s guarantee is the
+binary's tool filter, not the credential — a compromised pod could still use
+that token. A truly read-only surface needs a second, read-only GitHub token in
+1Password; not done here to avoid a second credential to rotate.
+
+**`fleet-meta` gets zero tools.** The team's `mcpServers` is explicitly empty,
+so `get_mcp_server_access` returns `server_ids=()` with `scope="unscoped"`
+(an empty key *and* team set means "no lower-level restriction", not "no
+servers"). The server list is then `set(())` unioned with the **open channels**:
+`allow_all_keys` servers and the caller's own BYOM submissions. Zero servers
+therefore hold only as long as both stay empty — no `LiteLLMMCPServer` may set
+`allow_all_keys`, and this key must never submit a BYOM server. The other path
+that would widen the scope is `admin_view_unscoped` (admin role, no team, no
+explicit key scope): never give this key an admin role or a `userID`. For an
+absolute opt-out (not expressible through the operator CRDs), LiteLLM has a
+special `object_permission.mcp_servers: ["no-mcp-servers"]` value that returns
+`[]` before any union; set it by API only if the belt is worth the drift.
 
 **Secrets.** Each key is pushed to 1Password item `litellm` (vault `home-ops`,
 category *API Credential*) under `KEY_FLEET_ORCHESTRATOR`, `KEY_FLEET_DEVOPS`,
@@ -334,19 +350,20 @@ mcp() { curl -s http://litellm.ai.svc.cluster.local:4000/mcp \
 T=$(key trends)
 mcp "$T" '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"mcp_tool_search","arguments":{"query":"cluster overview kubernetes"}}}'
 #   -> no radar-* result
-mcp "$T" '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"mcp_tool_call","arguments":{"name":"radar-get_cluster_overview","arguments":{}}}}'
-#   -> 403 "User not allowed to call this tool."
+mcp "$T" '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"mcp_tool_call","arguments":{"tool_name":"radar-get_cluster_overview","arguments":{}}}}'
+#   -> 403 "User not allowed to call this tool." (`mcp_tool_call` reads
+#      `arguments.tool_name`, not `arguments.name`)
 
 # 2. orchestrator: radar_ro has no apply_resource at all
 O=$(key orchestrator)
 mcp "$O" '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"mcp_tool_search","arguments":{"query":"apply resource server side apply"}}}'
 #   -> no radar_ro-apply_resource
-mcp "$O" '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"mcp_tool_call","arguments":{"name":"radar_ro-apply_resource","arguments":{}}}}'
+mcp "$O" '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"mcp_tool_call","arguments":{"tool_name":"radar_ro-apply_resource","arguments":{}}}}'
 #   -> tool not found on radar_ro (unknown tool), never a cluster write
 
 # 3. devops: branch/PR yes, merge no
 D=$(key devops)
-mcp "$D" '{"jsonrpc":"2.0","id":5,"method":"tools/list","params":{}}'   # 4 virtual tools
+mcp "$D" '{"jsonrpc":"2.0","id":5,"method":"tools/list","params":{}}'   # 4 tool-search virtual tools, or the caller-visible catalogue if tool search is off
 mcp "$D" '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"mcp_tool_search","arguments":{"query":"merge pull request"}}}'
 #   -> no github_write-merge_pull_request
 
