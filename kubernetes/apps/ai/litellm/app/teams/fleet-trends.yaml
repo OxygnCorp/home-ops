@@ -1,0 +1,18 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmteam_v1alpha1.json
+# Hermes "trends" profile: technology watch. Reads the GitOps repository and the
+# web; has no cluster access at all — no radar, no radar_ro, no kubectl, no
+# grafana. github_ro only (contents, code search, releases), which is also what
+# keeps it able to reason about this repo without being able to change it.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMTeam
+metadata:
+  name: fleet-trends
+spec:
+  proxyRef: litellm
+  alias: fleet-trends
+  # explicit empty list: the operator otherwise sends `models: null` to
+  # POST /team/new, which litellm rejects with 422 list_type
+  models: []
+  mcpServers:
+    - github_ro

@@ -1,0 +1,33 @@
+---
+# Dedicated key for the `trends` profile of the Hermes fleet. Its team
+# (fleet-trends) grants github_ro only: the repo and the web, no cluster.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMVirtualKey
+metadata:
+  name: fleet-trends
+spec:
+  proxyRef: litellm
+  keyAlias: Fleet-trends
+  teamID: fleet-trends
+  secretName: litellm-key-fleet-trends
+  secretKey: api-key
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/pushsecret_v1alpha1.json
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: fleet-trends
+spec:
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: onepassword
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: litellm-key-fleet-trends
+  data:
+    - match:
+        secretKey: api-key
+        remoteRef:
+          remoteKey: litellm
+          property: KEY_FLEET_TRENDS

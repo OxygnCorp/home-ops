@@ -279,6 +279,102 @@ spec:
         memory: 256Mi
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmcpserver_v1alpha1.json
+# Read-only GitHub for the fleet profiles that must never write anything
+# (orchestrator ranks the board, trends reads the GitOps repo). `--read-only`
+# removes every write tool at the binary level, so no gateway-side blacklist
+# can drift out of sync.
+#
+# Pinned to v2.3.0 (amd64 manifest) rather than the untagged tag the existing
+# `github` CR uses above: that one is left untouched on purpose so the key the
+# five live profiles still share keeps behaving exactly as before, while the
+# new instances need a flag set that cannot change under us.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMMCPServer
+metadata:
+  name: litellm-github-ro
+spec:
+  alias: github_ro
+  proxyRef: litellm
+  transport: http
+  authType: bearer_token
+  authTokenRef:
+    name: toolhive-github
+    key: token
+  workload:
+    image: ghcr.io/github/github-mcp-server@sha256:110ce018ce2a559b3d552673e675806ad9c2abbc1749360d41289ea415c67926
+    port: 8040
+    args:
+      - http
+      - --port
+      - "8040"
+      - --read-only
+    env:
+      - name: GITHUB_API_URL
+        value: https://api.github.com
+      - name: LOG_LEVEL
+        value: info
+      - name: GITHUB_PERSONAL_ACCESS_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: toolhive-github
+            key: token
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmcpserver_v1alpha1.json
+# GitHub WITHOUT the merge capability, for the devops profile: branching and
+# opening PRs stay available (that is how a remediation is proposed), merging
+# does not. `--exclude-tools=merge_pull_request` removes the tool from the
+# advertised catalogue, so no key bound to this server can call it, and the
+# merge stays a human decision in the GitHub UI.
+#
+# If a future upstream renames the tool, `tools/list` would show a
+# `*merge*` entry again: the acceptance test in the PR description
+# (grep the live tools/list, expect no match) is the drift guard.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMMCPServer
+metadata:
+  name: litellm-github-write
+spec:
+  alias: github_write
+  proxyRef: litellm
+  transport: http
+  authType: bearer_token
+  authTokenRef:
+    name: toolhive-github
+    key: token
+  workload:
+    image: ghcr.io/github/github-mcp-server@sha256:110ce018ce2a559b3d552673e675806ad9c2abbc1749360d41289ea415c67926
+    port: 8040
+    args:
+      - http
+      - --port
+      - "8040"
+      - --exclude-tools=merge_pull_request
+    env:
+      - name: GITHUB_API_URL
+        value: https://api.github.com
+      - name: LOG_LEVEL
+        value: info
+      - name: GITHUB_PERSONAL_ACCESS_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: toolhive-github
+            key: token
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmcpserver_v1alpha1.json
 # Single-container python (uv) stdio server bridged to streamable HTTP by
 # mcp-proxy (stdio -> streamable HTTP), replacing the toolhive proxy pod.
 apiVersion: litellm.home-operations.com/v1alpha1

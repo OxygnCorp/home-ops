@@ -1,0 +1,34 @@
+---
+# Dedicated key for the `cyber` profile of the Hermes fleet. Its team
+# (fleet-cyber) grants radar_ro + grafana_ro: security review with no write
+# path at all.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMVirtualKey
+metadata:
+  name: fleet-cyber
+spec:
+  proxyRef: litellm
+  keyAlias: Fleet-cyber
+  teamID: fleet-cyber
+  secretName: litellm-key-fleet-cyber
+  secretKey: api-key
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/pushsecret_v1alpha1.json
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: fleet-cyber
+spec:
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: onepassword
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: litellm-key-fleet-cyber
+  data:
+    - match:
+        secretKey: api-key
+        remoteRef:
+          remoteKey: litellm
+          property: KEY_FLEET_CYBER

@@ -1,0 +1,35 @@
+---
+# Dedicated key for the `meta` profile of the Hermes fleet (agents/skills/checks
+# improvement). Its team (fleet-meta) grants no MCP server, so the gateway hands
+# this key zero tools — see teams/fleet-meta.yaml for why the empty scope
+# resolves to "none" and what would break that (an admin role or user_id).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMVirtualKey
+metadata:
+  name: fleet-meta
+spec:
+  proxyRef: litellm
+  keyAlias: Fleet-meta
+  teamID: fleet-meta
+  secretName: litellm-key-fleet-meta
+  secretKey: api-key
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/pushsecret_v1alpha1.json
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: fleet-meta
+spec:
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: onepassword
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: litellm-key-fleet-meta
+  data:
+    - match:
+        secretKey: api-key
+        remoteRef:
+          remoteKey: litellm
+          property: KEY_FLEET_META

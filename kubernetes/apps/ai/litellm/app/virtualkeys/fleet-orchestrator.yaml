@@ -1,0 +1,37 @@
+---
+# Dedicated key for the `orchestrator` profile of the Hermes fleet. Its team
+# (fleet-orchestrator) grants exactly radar_ro + github_ro — the board arbiter
+# decides, it never mutates the cluster.
+# The key is separate from the legacy shared `hermes`/`hermes-devops` keys on
+# purpose: those keep the whole mcp-devops server set until the migration is
+# finished, and rotating them is out of scope here.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMVirtualKey
+metadata:
+  name: fleet-orchestrator
+spec:
+  proxyRef: litellm
+  keyAlias: Fleet-orchestrator
+  teamID: fleet-orchestrator
+  secretName: litellm-key-fleet-orchestrator
+  secretKey: api-key
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/pushsecret_v1alpha1.json
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: fleet-orchestrator
+spec:
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: onepassword
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: litellm-key-fleet-orchestrator
+  data:
+    - match:
+        secretKey: api-key
+        remoteRef:
+          remoteKey: litellm
+          property: KEY_FLEET_ORCHESTRATOR
