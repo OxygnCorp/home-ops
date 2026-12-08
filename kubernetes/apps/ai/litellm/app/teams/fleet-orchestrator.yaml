@@ -1,0 +1,22 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmteam_v1alpha1.json
+# Hermes "orchestrator" profile: arbitrates and prioritises the kanban board,
+# owns the decision channel, never touches the cluster.
+# radar_ro is Radar's native /mcp-readonly surface (no apply/delete/patch/
+# manage_*), github_ro is the --read-only GitHub instance (no branch, no PR,
+# no merge, no issue writes). Deliberately absent: the rw `radar`, `grafana`
+# (write-capable), `grafana_ro` (not needed to rank work), `kubectl`,
+# `talos_mcp` and `github`.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMTeam
+metadata:
+  name: fleet-orchestrator
+spec:
+  proxyRef: litellm
+  alias: fleet-orchestrator
+  # explicit empty list: the operator otherwise sends `models: null` to
+  # POST /team/new, which litellm rejects with 422 list_type
+  models: []
+  mcpServers:
+    - radar_ro
+    - github_ro

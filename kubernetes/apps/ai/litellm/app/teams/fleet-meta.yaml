@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmteam_v1alpha1.json
+# Hermes "meta" profile: continuous improvement of the agents themselves
+# (prompts, skills, checks). Needs no MCP server whatsoever, and must not get
+# one by accident.
+#
+# The team exists (rather than leaving the key team-less like `memini`) so the
+# emptiness is explicit and reviewable, and so a budget can be attached later.
+# How the empty list resolves, verified in litellm v1.110.4
+# (auth/user_api_key_auth_mcp.py `get_mcp_server_access`): key_set and team_set
+# are both empty, `if not team_set: base = key_set` -> `()` and the access
+# object is `scope="scoped"` — no server, not "all servers". Do NOT add an
+# admin role or a user_id to this key: `admin_view_unscoped` is the one path
+# that turns an empty scope into every server.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMTeam
+metadata:
+  name: fleet-meta
+spec:
+  proxyRef: litellm
+  alias: fleet-meta
+  # explicit empty list: the operator otherwise sends `models: null` to
+  # POST /team/new, which litellm rejects with 422 list_type
+  models: []
+  mcpServers: []

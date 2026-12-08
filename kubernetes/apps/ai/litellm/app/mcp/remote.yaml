@@ -11,6 +11,47 @@ spec:
   transport: sse
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmcpserver_v1alpha1.json
+# Read-only Grafana surface for the fleet profiles that only consume metrics.
+# Same SSE endpoint as `grafana`, filtered at the gateway (`params`), so it
+# costs no second pod. The blacklist below is the complete set of mutating
+# tools the running mcp-grafana 2.5.0 advertises (verified with tools/list,
+# 2026-12-08) — including the generic `grafana_api_request` escape hatch,
+# which can POST/PUT/DELETE any Grafana API path.
+# A structurally stronger option exists upstream (`--disable-write`, or
+# `--enable-write-tools=<name>` to re-enable a few) but needs a second
+# Deployment; revisit only if this list proves insufficient.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMMCPServer
+metadata:
+  name: litellm-grafana-ro
+spec:
+  alias: grafana_ro
+  proxyRef: litellm
+  url: http://grafana-mcp.observability:8000/sse
+  transport: sse
+  params:
+    disallowed_tools:
+      - add_activity_to_incident
+      - alerting_manage_routing
+      - alerting_rules_write
+      - alerting_routing_write
+      - alerting_silences_write
+      - create_annotation
+      - create_datasource
+      - create_folder
+      - create_incident
+      - create_snapshot
+      - delete_annotation
+      - delete_snapshot
+      - grafana_api_request
+      - install_plugin
+      - update_alert_group
+      - update_annotation
+      - update_dashboard
+      - update_datasource
+      - update_incident
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmcpserver_v1alpha1.json
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMMCPServer
 metadata:
@@ -55,6 +96,37 @@ spec:
   proxyRef: litellm
   url: http://radar.radar:9280/mcp
   transport: http
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmcpserver_v1alpha1.json
+# Read-only Radar surface. Radar serves `/mcp-readonly` natively: 29 tools,
+# none of apply_resource / delete_resource / patch_resource / manage_* (verified
+# against the running 1.23.1, 2026-12-08). Pointing a second server CR at that
+# endpoint makes the write tools ABSENT for the fleet profiles instead of
+# merely disallowed by prompt — at zero pod cost, which is why the
+# "second Deployment + read-only ServiceAccount" option was dropped (it cost
+# ~1.3 Gi measured for a boundary we get for free).
+#
+# Residual risks, accepted and documented (do not mistake for guarantees):
+# - the Radar *process* keeps its write RBAC; only the exposed endpoint is
+#   trimmed. A future upstream tool reachable from /mcp-readonly would be
+#   exposed. Re-check `tools/list` on Radar upgrades.
+# - `diagnose` is blacklisted: it creates ephemeral probe pods (a write).
+# - `get_helm_release` is blacklisted: `include: values` renders Helm release
+#   values, which routinely embed credentials (verified: it returns values on
+#   request). Secret objects themselves are redacted by Radar (metadata only).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMMCPServer
+metadata:
+  name: litellm-radar-ro
+spec:
+  alias: radar_ro
+  proxyRef: litellm
+  url: http://radar.radar:9280/mcp-readonly
+  transport: http
+  params:
+    disallowed_tools:
+      - diagnose
+      - get_helm_release
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmcpserver_v1alpha1.json
 apiVersion: litellm.home-operations.com/v1alpha1

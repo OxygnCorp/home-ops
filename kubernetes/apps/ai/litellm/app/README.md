@@ -215,6 +215,11 @@ The MCP gateway is multiplexed by teams, mirroring the old toolhive groups:
 | --- | --- | --- |
 | `mcp-apps` | `mainclaw` | `arr`, `seerr_mcp`, `teslamate`, `todoist_mcp`, `lightrag_mcp` (see note below) |
 | `mcp-devops` | `hermes-devops`, `opencode`, `hermes` | `context7`, `flux`, `github`, `grafana`, `konflate`, `kubectl`, `radar`, `talos_mcp`, `unifi_network` |
+| `fleet-orchestrator` | `fleet-orchestrator` | `radar_ro`, `github_ro` |
+| `fleet-devops` | `fleet-devops` | `context7`, `flux`, `github_write`, `grafana_ro`, `konflate`, `kubectl`, `lens`, `radar`, `radar_ro`, `talos_mcp`, `unifi_network` |
+| `fleet-trends` | `fleet-trends` | `github_ro` |
+| `fleet-cyber` | `fleet-cyber` | `radar_ro`, `grafana_ro` |
+| `fleet-meta` | `fleet-meta` | none (`mcpServers: []`) |
 
 Notes:
 
@@ -259,6 +264,97 @@ Notes:
   keys: none of them consume MCP tools today (ruling 2026-10-03). They keep
   unrestricted model access only. Onboarding one later = add `spec.teamID` to
   its `virtualkeys/*.yaml` and let the operator update the remote key in place.
+
+### Fleet profiles (least privilege)
+
+The five Hermes profiles (`orchestrator`, `devops`, `trends`, `cyber`, `meta`)
+each get their own team and key, so role separation stops being a prompt-only
+promise. The legacy `hermes` / `hermes-devops` / `opencode` keys keep the whole
+`mcp-devops` set untouched until the migration completes — nothing here rotates
+or revokes them.
+
+**Server surfaces.** Three new `LiteLLMMCPServer` CRs, all additive:
+
+| alias | what it is | how writes are stopped |
+| --- | --- | --- |
+| `radar_ro` | the *same* Radar Deployment, at `/mcp-readonly` (native read-only endpoint, 29 tools) | the write tools do not exist in that endpoint: no `apply_resource`, `delete_resource`, `patch_resource`, `manage_*` |
+| `github_ro` | a second `github-mcp-server` pod with `--read-only` | every write tool removed by the binary itself |
+| `github_write` | a second `github-mcp-server` pod with `--exclude-tools=merge_pull_request` | `merge_pull_request` absent from the catalogue; `create_branch`/`create_pull_request` stay |
+| `grafana_ro` | the existing `grafana-mcp` SSE endpoint, filtered by `spec.params.disallowed_tools` | 19 mutating tools blacklisted, including the generic `grafana_api_request` escape hatch |
+
+Why no `radar-ro` Deployment + read-only ServiceAccount: the measured Radar pod
+is ~1.33 GiB RSS, and a second copy buys an identity-level boundary
+(`403` from RBAC) where the endpoint split already gives an exposure-level one
+(the tool is simply not addressable). The trade-off is documented at the CR
+(`mcp/remote.yaml`): the Radar *process* keeps its write RBAC, so this is a
+surface guarantee, not a compromised-process guarantee; `diagnose` (creates
+probe pods) and `get_helm_release` (`include: values` renders release values)
+are blacklisted on top of the endpoint. Re-check `/mcp-readonly` `tools/list`
+on every Radar upgrade.
+
+**`mcp_tool_call` is not a bypass.** The generic relay resolves the server that
+owns the requested tool, then enforces the caller's allowlist:
+`_execute_mcp_tool` raises `403 "User not allowed to call this tool."` when the
+owning server is outside it (litellm v1.110.4,
+`proxy/mcp_server/operations.py`), and `mcp_tool_search` ranks through the same
+ACL-filtered catalogue. A `fleet-trends` key cannot reach Radar through the
+relay; the negative test below is the proof.
+
+**GitHub merge is structurally impossible** from every fleet key:
+`merge_pull_request` is absent from `github_write`, and `github_ro` has no write
+tool at all. There is no gateway-side per-tool allowlist in the operator CRDs
+(`LiteLLMTeam.spec.mcpServers` is server-granular, `LiteLLMVirtualKey` only
+exposes `mcpToolsets` and no toolset CRD is installed), which is exactly why the
+split is done with two server instances instead.
+
+**`fleet-meta` gets zero tools.** The team's `mcpServers` is explicitly empty;
+with key and team both empty, `get_mcp_server_access` resolves to `()`
+(`scope="scoped"`), not "all servers". The one path that would widen it is
+`admin_view_unscoped` (admin role, no team, no explicit key scope): never give
+this key an admin role or a `userID`.
+
+**Secrets.** Each key is pushed to 1Password item `litellm` (vault `home-ops`,
+category *API Credential*) under `KEY_FLEET_ORCHESTRATOR`, `KEY_FLEET_DEVOPS`,
+`KEY_FLEET_TRENDS`, `KEY_FLEET_CYBER`, `KEY_FLEET_META`, via the `PushSecret`
+next to each `LiteLLMVirtualKey` (≤1h after reconcile). Consumers read the
+in-cluster Secret `litellm-key-fleet-<profile>` (`api-key`). No key value is
+ever committed: `virtualkeys/README.md` applies unchanged.
+
+**Negative tests (run after merge, from a machine with cluster access).** Each
+block uses one key; `$MASTER_KEY` is the `LITELLM_MASTER_KEY` 1Password field.
+
+```bash
+# helpers
+key() { kubectl get secret litellm-key-fleet-$1 -n ai -o jsonpath='{.data.api-key}' | base64 -d; }
+mcp() { curl -s http://litellm.ai.svc.cluster.local:4000/mcp \
+  -H "x-litellm-api-key: Bearer $1" -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' -d "$2"; }
+
+# 1. trends: no cluster tools, and the relay cannot reach them either
+T=$(key trends)
+mcp "$T" '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"mcp_tool_search","arguments":{"query":"cluster overview kubernetes"}}}'
+#   -> no radar-* result
+mcp "$T" '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"mcp_tool_call","arguments":{"name":"radar-get_cluster_overview","arguments":{}}}}'
+#   -> 403 "User not allowed to call this tool."
+
+# 2. orchestrator: radar_ro has no apply_resource at all
+O=$(key orchestrator)
+mcp "$O" '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"mcp_tool_search","arguments":{"query":"apply resource server side apply"}}}'
+#   -> no radar_ro-apply_resource
+mcp "$O" '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"mcp_tool_call","arguments":{"name":"radar_ro-apply_resource","arguments":{}}}}'
+#   -> tool not found on radar_ro (unknown tool), never a cluster write
+
+# 3. devops: branch/PR yes, merge no
+D=$(key devops)
+mcp "$D" '{"jsonrpc":"2.0","id":5,"method":"tools/list","params":{}}'   # 4 virtual tools
+mcp "$D" '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"mcp_tool_search","arguments":{"query":"merge pull request"}}}'
+#   -> no github_write-merge_pull_request
+
+# 4. meta: zero MCP servers
+M=$(key meta)
+curl -s http://litellm.ai.svc.cluster.local:4000/v1/models -H "Authorization: Bearer $M" >/dev/null # model access still works
+mcp "$M" '{"jsonrpc":"2.0","id":7,"method":"tools/list","params":{}}'   # -> empty / 403, no server
+```
 
 ### Tool search default (`litellmproxy.yaml`)
 

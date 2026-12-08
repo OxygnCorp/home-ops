@@ -1,0 +1,35 @@
+---
+# Dedicated key for the `devops` profile of the Hermes fleet. Its team
+# (fleet-devops) keeps the legacy diagnostic servers plus radar_ro, the rw
+# `radar`, github_write (merge_pull_request removed at the binary level) and
+# grafana_ro.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMVirtualKey
+metadata:
+  name: fleet-devops
+spec:
+  proxyRef: litellm
+  keyAlias: Fleet-devops
+  teamID: fleet-devops
+  secretName: litellm-key-fleet-devops
+  secretKey: api-key
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/pushsecret_v1alpha1.json
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: fleet-devops
+spec:
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: onepassword
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: litellm-key-fleet-devops
+  data:
+    - match:
+        secretKey: api-key
+        remoteRef:
+          remoteKey: litellm
+          property: KEY_FLEET_DEVOPS

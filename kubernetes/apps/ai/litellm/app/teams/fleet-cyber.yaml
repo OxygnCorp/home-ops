@@ -1,0 +1,20 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmteam_v1alpha1.json
+# Hermes "cyber" profile: CVE/KEV, posture, secrets and exposure review.
+# Recommends, never patches: radar_ro (read-only Radar incl. list_vulnerabilities,
+# get_cluster_audit, get_subject_permissions) and grafana_ro (metrics reads).
+# No rw radar, no kubectl, no talos, no GitHub writes — and no `github_ro`
+# either, since advisory work needs no repository write path.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMTeam
+metadata:
+  name: fleet-cyber
+spec:
+  proxyRef: litellm
+  alias: fleet-cyber
+  # explicit empty list: the operator otherwise sends `models: null` to
+  # POST /team/new, which litellm rejects with 422 list_type
+  models: []
+  mcpServers:
+    - radar_ro
+    - grafana_ro

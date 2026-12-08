@@ -27,3 +27,8 @@ resources:
   - ./radar.yaml
   - ./repo-wiki.yaml
   - ./mealie.yaml
+  - ./fleet-orchestrator.yaml
+  - ./fleet-devops.yaml
+  - ./fleet-trends.yaml
+  - ./fleet-cyber.yaml
+  - ./fleet-meta.yaml
