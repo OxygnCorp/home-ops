@@ -221,8 +221,11 @@ spec:
               # The memini plugin only reads MEMINI_BASE_URL; under any other
               # name it falls back to localhost and fails soft.
               MEMINI_BASE_URL: http://memini.ai:8080
-              # Continue on devclaw's existing namespace: no data migration.
-              MEMINI_NAMESPACE: devclaw
+              # Single shared namespace for this multiplexed instance: every
+              # profile (devops, cyber, meta, orchestrator, trends) reads and
+              # writes the same memory. Consolidated from the old devclaw*
+              # names with `memini namespace move` after this rollout.
+              MEMINI_NAMESPACE: hermes-devops
               HERMES_HOME: /opt/data
               HOME: /opt/data
               TZ: Europe/Paris
