@@ -136,13 +136,23 @@ spec:
                   # config may contain. The name is glued from two quoted parts
                   # so Flux sees no braced variable and the shell still expands
                   # it (sed would otherwise get the literal text).
+                  # Two credentials live in a profile config: the model
+                  # api_key (inference, already per profile) and the MCP
+                  # bearer. The MCP header used to inherit the instance-wide
+                  # LITELLM_API_KEY, so every profile reached the gateway with
+                  # the same identity and the team split enforced nothing.
+                  auth_lines=$(grep -c '^[[:space:]]*Authorization:.*Bearer' "$profile_config" || true)
+                  if [ "$auth_lines" -eq 0 ]; then
+                    echo "profile $profile: no MCP Authorization line, gateway identity stays the instance key"
+                  fi
                   sed_prog='s|^\([[:space:]]*api_key:\).*|\1 $'"$profile_var"'|'
-                  sed "$sed_prog" "$profile_config" > "$profile_config".tmp
+                  auth_prog='s|^\([[:space:]]*\)Authorization:.*Bearer.*|\1Authorization: Bearer $'"$profile_var"'|'
+                  sed -e "$sed_prog" -e "$auth_prog" "$profile_config" > "$profile_config".tmp
                   envsubst '$'"$profile_var" < "$profile_config".tmp > "$profile_config".next
                   mv "$profile_config".next "$profile_config"
                   rm -f "$profile_config".tmp
                   chown 10000:10000 "$profile_config"
-                  echo "profile $profile: LiteLLM key refreshed from $profile_var ($api_key_lines api_key line(s))"
+                  echo "profile $profile: LiteLLM key refreshed from $profile_var ($api_key_lines api_key line(s), $auth_lines MCP Authorization line(s))"
                 done
                 umask 022
                 mkdir -p /opt/data/workspace

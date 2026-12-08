@@ -360,6 +360,28 @@ at `postBuild` time and replaces unknown names with an empty string, which would
 quietly turn the loop into a no-op (verified against `fluxcd/pkg/envsubst`; the
 memini block in the same script relies on the same rule).
 
+**Two credentials per profile, not one.** A profile config authenticates twice:
+its `api_key:` for inference, and the `Authorization: Bearer …` header of its
+`mcp_servers` block for every MCP call. Only the first was per profile at
+first; the MCP header inherited the instance-wide `LITELLM_API_KEY`, so the
+whole fleet reached the gateway as **one** identity and the team split enforced
+nothing (found in production: the `trends` profile could call
+`radar-apply_resource` and `github-merge_pull_request`). The init loop now
+rewrites both lines from the same `LITELLM_API_KEY_<PROFILE>` variable, and logs
+`no MCP Authorization line, gateway identity stays the instance key` when a
+profile has no header of its own — that log line means the profile is still
+shared, not scoped.
+
+**Team lists only bind if no server is open to all keys.** litellm builds the
+allowlist as `team servers ∪ every server flagged allow_all_keys`
+(`mcp_server_manager.py`, `operator_open_server_ids`), with no scope check on
+the second part: a single `allow_all_keys: true` row re-opens every profile to
+that server. `radar`, `github` and `grafana` therefore pin
+`params.allow_all_keys: false` in this directory. If a future server is created
+through the UI or the API with that flag on, every team list silently stops
+mattering — check with `/mcp/servers` or `/key/info` after any manual server
+creation.
+
 A missing profile config, or an env var that never reached the pod, leaves that
 profile on its previous (still valid) key and the pod starts. That guard is
 *not* a substitute for the field existing in 1Password: the `ExternalSecret`

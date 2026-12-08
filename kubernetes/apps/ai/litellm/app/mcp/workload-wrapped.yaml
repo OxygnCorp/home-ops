@@ -245,6 +245,11 @@ spec:
   alias: github
   proxyRef: litellm
   transport: http
+  # See the note on `grafana`: an allow_all_keys server bypasses team scope.
+  # This is the write-capable surface (merge included); it must stay reachable
+  # only through the teams that list it explicitly.
+  params:
+    allow_all_keys: false
   # github-mcp-server requires `Authorization: Bearer <PAT>` per request; the
   # operator forwards auth_token as the bearer header on proxied calls.
   authType: bearer_token
