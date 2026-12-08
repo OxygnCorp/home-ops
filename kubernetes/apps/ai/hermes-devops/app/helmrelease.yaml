@@ -61,7 +61,23 @@ spec:
                 # in the substitute map is replaced by an empty string, which
                 # would silently turn this loop into a no-op. Verified against
                 # fluxcd/pkg/envsubst; PLUGIN_DIR below relies on the same rule.
+                # A comment is not a safety net, so the path guard inside the
+                # loop turns a reintroduced brace into a hard pod failure
+                # instead of a silent stale key.
+                #
+                # .next holds the expanded key in plaintext; the trap keeps a
+                # failed or interrupted run from leaving it behind on the PVC.
+                profile_config=""
+                cleanup_profile_tmp() {
+                  if [ -n "$profile_config" ]; then
+                    rm -f "$profile_config".tmp "$profile_config".next
+                  fi
+                }
+                trap cleanup_profile_tmp EXIT
+                trap 'exit 130' INT
+                trap 'exit 143' TERM
                 umask 077
+                seen_profile_vars=" "
                 for profile_dir in /opt/data/profiles/*/; do
                   [ -d "$profile_dir" ] || continue
                   profile=$(basename "$profile_dir")
@@ -73,6 +89,21 @@ spec:
                   profile_var="LITELLM_API_KEY_$(printf '%s' "$profile" | tr 'a-z-' 'A-Z_')"
                   # Concatenation instead of braces, so Flux has nothing to eat.
                   profile_config="$profile_dir"config.yaml
+                  # Executable guard on the line above: if postBuild ever eats a
+                  # reference again, fail loudly here rather than report "no
+                  # config.yaml" for every profile and keep every stale key.
+                  case "$profile_config" in /opt/data/profiles/*/*.yaml) ;; *)
+                    echo "BUG: profile path mangled by manifest substitution: '$profile_config'"
+                    exit 1
+                    ;;
+                  esac
+                  # dev-ops and dev_ops both map to the same variable name, so
+                  # two profiles would silently share one gateway identity.
+                  case "$seen_profile_vars" in *" $profile_var "*)
+                    echo "WARN profile $profile: $profile_var already used by another profile"
+                    ;;
+                  esac
+                  seen_profile_vars="$seen_profile_vars$profile_var "
                   # A crashed run may leave a partial file holding the plaintext
                   # key; drop leftovers before touching the profile again.
                   rm -f "$profile_config".tmp "$profile_config".next
