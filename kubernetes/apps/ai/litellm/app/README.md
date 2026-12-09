@@ -360,6 +360,49 @@ at `postBuild` time and replaces unknown names with an empty string, which would
 quietly turn the loop into a no-op (verified against `fluxcd/pkg/envsubst`; the
 memini block in the same script relies on the same rule).
 
+**Two credentials per profile, not one.** A profile config authenticates twice:
+its `api_key:` for inference, and the `Authorization: Bearer …` header of its
+`mcp_servers` block for every MCP call. Only the first was per profile at
+first; the MCP header inherited the instance-wide `LITELLM_API_KEY`, so the
+whole fleet reached the gateway as **one** identity and the team split enforced
+nothing (found in production: the `trends` profile could call
+`radar-apply_resource` and `github-merge_pull_request`). The init loop now
+rewrites both lines from the same `LITELLM_API_KEY_<PROFILE>` variable. The
+header is located *structurally* — the `Authorization:` child of
+`mcp_servers.litellm.headers` — and never by its value: after one run the PVC
+holds the expanded profile key, so a value-based match would stop recognising
+its own state and a rotation in 1Password would never reach the MCP identity
+while the `api_key:` line kept moving. Position also protects a profile that
+declares a second MCP server with its own token: that header sits under another
+child of `mcp_servers` and is left alone, and is reported as
+`kept N Authorization line(s) outside mcp_servers.litellm`. Keys are matched
+with optional quotes and trailing comments, and each step is anchored to the
+direct child indentation, because these files are hand-edited on the PVC; a
+`mcp_servers` or `litellm:` in an unusual form (flow mapping, anchor) is
+reported rather than guessed at. Only a single-line `Bearer` value is
+rewritten: a multi-line plain scalar or a block scalar keeps its token and logs
+`gateway Authorization not in a single-line Bearer form` — replacing the first
+line of those would silently break the token. A profile with no gateway header
+at all logs `no mcp_servers.litellm.headers.Authorization line, MCP identity
+unchanged`, and one where the block exists but the header does not logs
+`mcp_servers.litellm found but no usable headers.Authorization line`. Either
+line means the profile is still shared, not scoped.
+
+**Team lists only bind if no server is open to all keys.** litellm builds the
+allowlist as `team servers ∪ every server flagged allow_all_keys`
+(`mcp_server_manager.py`, `operator_open_server_ids`), with no scope check on
+the second part: a single `allow_all_keys: true` row re-opens every profile to
+that server. `radar`, `github` and `grafana` — the three legacy surfaces the
+pre-fleet keys still use, and the only ones a hand edit could have opened — pin
+`params.allow_all_keys: false` so an edit through the UI or the API cannot flip
+them back open. That pin is defence in depth on those three rows, not a
+directory-wide invariant (the fleet-only servers rely on their team lists, and
+nothing in Git pins them), and it cannot cover a row created outside this
+directory, so after any manual server
+creation `GET /mcp/servers` (or `/key/info` on a `fleet-meta` key) must still
+show zero servers for a team that lists none. Only that audit catches an
+out-of-band row; a pin cannot.
+
 A missing profile config, or an env var that never reached the pod, leaves that
 profile on its previous (still valid) key and the pod starts. That guard is
 *not* a substitute for the field existing in 1Password: the `ExternalSecret`

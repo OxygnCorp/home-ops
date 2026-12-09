@@ -136,13 +136,145 @@ spec:
                   # config may contain. The name is glued from two quoted parts
                   # so Flux sees no braced variable and the shell still expands
                   # it (sed would otherwise get the literal text).
-                  sed_prog='s|^\([[:space:]]*api_key:\).*|\1 $'"$profile_var"'|'
-                  sed "$sed_prog" "$profile_config" > "$profile_config".tmp
+                  # Two credentials live in a profile config: the model
+                  # api_key (inference, already per profile) and the MCP
+                  # bearer. The MCP header used to inherit the instance-wide
+                  # LITELLM_API_KEY, so every profile reached the gateway with
+                  # the same identity and the team split enforced nothing.
+                  # The bearer is matched *structurally*, on its position
+                  # (mcp_servers.litellm.headers.Authorization), never on its
+                  # value: after one successful run the PVC holds the expanded
+                  # profile key, and that opaque value matches neither the
+                  # instance key nor any reference -- a value-based match would
+                  # therefore stop rewriting the header, and a key rotation in
+                  # 1Password would never reach the MCP identity while the
+                  # api_key line kept moving. Position also protects a profile
+                  # that registers a second MCP server with its own token:
+                  # that header sits under another child of mcp_servers.
+                  # Keys are matched with optional quotes and trailing comments
+                  # (these files are hand-edited on the PVC), and each step is
+                  # anchored to the *direct* child indentation, so a nested
+                  # "litellm:" or "Authorization:" cannot be captured. The
+                  # bearer is only rewritten when its value is a single-line
+                  # Bearer token: a multi-line plain scalar or a block scalar
+                  # is left untouched and reported, because replacing the first
+                  # line of those would silently invalidate the token.
+                  auth_result=$(awk -v var="$profile_var" -v out="$profile_config".tmp '
+                    function lead(s) {
+                      if (match(s, /^[[:space:]]*/)) return substr(s, 1, RLENGTH)
+                      return ""
+                    }
+                    function ind(s) {
+                      match(s, /^[[:space:]]*/)
+                      return RLENGTH
+                    }
+                    # value part of "key: value", quotes and trailing comment
+                    # stripped; empty means the key opens a nested block
+                    function tail(s, r) {
+                      r = s
+                      sub(/^[[:space:]]*["\047]?[A-Za-z0-9_.-]+["\047]?[[:space:]]*:/, "", r)
+                      sub(/[[:space:]]+#.*$/, "", r)
+                      gsub(/^[[:space:]]+|[[:space:]]+$/, "", r)
+                      gsub(/["\047]/, "", r)
+                      return r
+                    }
+                    BEGIN { i_ms = -1; i_srv = -1; i_hdr = -1; i_c1 = -1; i_c2 = -1; i_c3 = -1; pending = 0 }
+                    {
+                      # flush a deferred Authorization line: only a continuation
+                      # line (more indented) proves the value spans several lines
+                      if (pending) {
+                        if ($0 !~ /^[[:space:]]*$/ && ind($0) > i_auth) {
+                          print orig > out
+                          odd_count++
+                        } else {
+                          printf "%s%s\n", rewritten, cr > out
+                          done_count++
+                        }
+                        pending = 0
+                      }
+                      if ($0 ~ /^[[:space:]]*$/) { print > out; next }
+                      i = ind($0)
+                      # close the frames this line has dedented out of
+                      if (i_hdr >= 0 && i <= i_hdr) { i_hdr = -1; i_c3 = -1 }
+                      if (i_srv >= 0 && i <= i_srv) { i_srv = -1; i_hdr = -1; i_c2 = -1; i_c3 = -1 }
+                      if (i_ms >= 0 && i <= i_ms) { i_ms = -1; i_srv = -1; i_hdr = -1; i_c1 = -1; i_c2 = -1; i_c3 = -1 }
+                      if ($0 ~ /^[[:space:]]*api_key:/) {
+                        # keep a CRLF file CRLF: the key line is replaced whole
+                        cr = ($0 ~ /\r$/) ? "\r" : ""
+                        printf "%sapi_key: $%s%s\n", lead($0), var, cr > out
+                        next
+                      }
+                      if (i_ms < 0 && $0 ~ /^[[:space:]]*["\047]?mcp_servers["\047]?[[:space:]]*:/) {
+                        if (tail($0) == "") { i_ms = i; i_c1 = -1; seen_struct++ }
+                        print > out
+                        next
+                      }
+                      if (i_ms >= 0 && i_srv < 0 && i > i_ms) {
+                        if (i_c1 < 0) i_c1 = i
+                        if (i == i_c1 && $0 ~ /^[[:space:]]*["\047]?litellm["\047]?[[:space:]]*:/) {
+                          if (tail($0) == "") { i_srv = i; i_c2 = -1; seen_struct++ }
+                          else seen_odd++
+                          print > out
+                          next
+                        }
+                      }
+                      if (i_srv >= 0 && i_hdr < 0 && i > i_srv) {
+                        if (i_c2 < 0) i_c2 = i
+                        if (i == i_c2 && $0 ~ /^[[:space:]]*["\047]?headers["\047]?[[:space:]]*:/) {
+                          if (tail($0) == "") { i_hdr = i; i_c3 = -1 }
+                          print > out
+                          next
+                        }
+                      }
+                      if (i_hdr >= 0 && i > i_hdr) {
+                        if (i_c3 < 0) i_c3 = i
+                        if (i == i_c3 && $0 ~ /^[[:space:]]*["\047]?Authorization["\047]?[[:space:]]*:/) {
+                          if (tail($0) ~ /^Bearer([[:space:]]+[^[:space:]]+)?$/) {
+                            orig = $0
+                            i_auth = i
+                            cr = ($0 ~ /\r$/) ? "\r" : ""
+                            rewritten = lead($0) "Authorization: Bearer $" var
+                            pending = 1
+                            next
+                          }
+                          odd_count++
+                          print > out
+                          next
+                        }
+                      }
+                      if ($0 ~ /^[[:space:]]*["\047]?Authorization["\047]?[[:space:]]*:/) kept_count++
+                      print > out
+                    }
+                    END {
+                      if (pending) {
+                        printf "%s%s\n", rewritten, cr > out
+                        done_count++
+                      }
+                      printf "%d %d %d %d\n", done_count + 0, kept_count + 0, odd_count + 0, seen_struct + 0
+                    }
+                  ' "$profile_config")
+                  auth_done=$(printf '%s' "$auth_result" | cut -d' ' -f1)
+                  auth_kept=$(printf '%s' "$auth_result" | cut -d' ' -f2)
+                  auth_odd=$(printf '%s' "$auth_result" | cut -d' ' -f3)
+                  auth_struct=$(printf '%s' "$auth_result" | cut -d' ' -f4)
+                  if [ "$auth_done" -eq 0 ] && [ "$auth_odd" -eq 0 ]; then
+                    if [ "$auth_struct" -gt 0 ]; then
+                      echo "profile $profile: mcp_servers.litellm found but no usable headers.Authorization line, MCP identity unchanged"
+                    else
+                      echo "profile $profile: no mcp_servers.litellm.headers.Authorization line, MCP identity unchanged"
+                    fi
+                  fi
+                  if [ "$auth_odd" -gt 0 ]; then
+                    echo "WARN profile $profile: gateway Authorization not in a single-line Bearer form (multi-line or block scalar), left untouched"
+                  fi
+                  if [ "$auth_kept" -gt 0 ]; then
+                    echo "WARN profile $profile: kept $auth_kept Authorization line(s) outside mcp_servers.litellm"
+                  fi
                   envsubst '$'"$profile_var" < "$profile_config".tmp > "$profile_config".next
                   mv "$profile_config".next "$profile_config"
                   rm -f "$profile_config".tmp
                   chown 10000:10000 "$profile_config"
-                  echo "profile $profile: LiteLLM key refreshed from $profile_var ($api_key_lines api_key line(s))"
+                  echo "profile $profile: LiteLLM key refreshed from $profile_var ($api_key_lines api_key line(s), $auth_done gateway MCP Authorization line(s))"
                 done
                 umask 022
                 mkdir -p /opt/data/workspace

@@ -9,6 +9,12 @@ spec:
   proxyRef: litellm
   url: http://grafana-mcp.observability:8000/sse
   transport: sse
+  # Defence in depth: litellm unions every server flagged allow_all_keys into
+  # each caller's allowlist *regardless of team scope*, so one such row turns
+  # every team list into decoration. Pin it off instead of trusting whatever
+  # the row was created with.
+  params:
+    allow_all_keys: false
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmcpserver_v1alpha1.json
 # Read-only Grafana surface for the fleet profiles that only consume metrics.
@@ -112,6 +118,9 @@ spec:
   proxyRef: litellm
   url: http://radar.radar:9280/mcp
   transport: http
+  # See the note on `grafana`: an allow_all_keys server bypasses team scope.
+  params:
+    allow_all_keys: false
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmcpserver_v1alpha1.json
 # Read-only Radar surface. Radar serves `/mcp-readonly` natively: 29 tools,
