@@ -1,0 +1,110 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: litellm-secret-sync
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: litellm-secret-sync
+  interval: 30m
+  values:
+    controllers:
+      secret-sync:
+        type: cronjob
+        serviceAccount:
+          identifier: secret-sync
+        cronjob:
+          # A 1Password rotation is invisible to the running pods (env values are
+          # never refreshed) and reloader cannot help because litellm-operator
+          # reverts its patch. This job is the replacement mechanism; 15 min is
+          # the worst-case stale-token window (the A2A route returns 401 silently).
+          schedule: "*/15 * * * *"
+          timeZone: Europe/Paris
+          concurrencyPolicy: Forbid
+          startingDeadlineSeconds: 300
+          successfulJobsHistory: 1
+          failedJobsHistory: 3
+        pod:
+          restartPolicy: Never
+          # The script talks to the API server through the ServiceAccount token.
+          automountServiceAccountToken: true
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+        containers:
+          secret-sync:
+            image:
+              repository: docker.io/alpine/k8s
+              tag: 1.37.3@sha256:13dc944ef9f90986517337e9145e0f25457a825ff2b5c285e06252542326e5aa
+            command: ["/bin/sh", "/scripts/sync.sh"]
+            env:
+              TZ: Europe/Paris
+              HOME: /tmp
+              NAMESPACE: ai
+              DEPLOYMENT: litellm
+              STATE_CONFIGMAP: litellm-secret-sync-state
+              POD_SELECTOR: app.kubernetes.io/instance=litellm,app.kubernetes.io/name=litellm
+              ROLLOUT_TIMEOUT: 300s
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+
+    serviceAccount:
+      secret-sync:
+        enabled: true
+
+    rbac:
+      roles:
+        secret-sync:
+          type: Role
+          rules:
+            # The script only reads the Secrets/ConfigMaps named in the pod
+            # template (never lists them) and keeps its fingerprint in one
+            # ConfigMap.
+            - apiGroups: [""]
+              resources: ["secrets"]
+              verbs: ["get"]
+            - apiGroups: [""]
+              resources: ["configmaps"]
+              verbs: ["get", "create", "update", "patch"]
+            # RBAC cannot scope pod deletion by label: the restriction lives in
+            # the script (POD_SELECTOR), not in this Role.
+            - apiGroups: [""]
+              resources: ["pods"]
+              verbs: ["get", "list", "watch", "delete"]
+            - apiGroups: ["apps"]
+              resources: ["deployments", "replicasets"]
+              verbs: ["get", "list", "watch"]
+      bindings:
+        secret-sync:
+          type: RoleBinding
+          roleRef:
+            identifier: secret-sync
+          subjects:
+            - identifier: secret-sync
+
+    persistence:
+      script:
+        type: configMap
+        name: litellm-secret-sync-script
+        globalMounts:
+          - path: /scripts
+            readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

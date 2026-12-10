@@ -16,6 +16,7 @@ resources:
   - ./lightrag/ks.yaml
   - ./litellm/ks.yaml
   - ./litellm-operator/ks.yaml
+  - ./litellm-secret-sync/ks.yaml
   - ./llmkube/ks.yaml
   - ./mainclaw/ks.yaml
   - ./memini/ks.yaml
