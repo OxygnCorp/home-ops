@@ -26,11 +26,21 @@ spec:
               MEMINI_EMBED_DIMS: "1024"
               MEMINI_EMBED_QUERY_PREFIX: "Instruct: Given a user message, retrieve relevant past memories\nQuery: "
               MEMINI_EMBED_MAX_CONCURRENCY: "1"
-              # Keep this below the qwen3-embedding-0.6b context (2048 tokens):
-              # default 8000 runes lets a dense text (JSON/code) blow the model
-              # context, leaving the memory vectorless and stuck in the
-              # pending_embed repair loop.
-              MEMINI_EMBED_MAX_ITEM_CHARS: "6000"
+              # Bounds what recall can match, not what is stored. Set from the
+              # embedder's real ceiling: llama-server serves qwen3-embedding at
+              # --ctx-size 2048 on k8s-3's single 4 GiB GTX 1050 Ti (time-sliced
+              # x4, memory physically shared), so any request past 2048 tokens
+              # is a 400 and memini silently falls back to keyword-only recall.
+              # This knob counts CHARACTERS, and dense text costs ~1 token per
+              # character: measured on the live endpoint 2026-12-10, 2000 chars
+              # are 600 tokens of French prose but 1780 of UUID/hex and ~2200 of
+              # emoji. 6000 was therefore guaranteed to blow the context, and
+              # 2000 still 400s on emoji-dense text; 1500 puts the worst
+              # realistic class (emoji, 1.11 tok/char) at ~1670 tokens, 18%
+              # under the ceiling. Raising contextSize instead is not free:
+              # 4096/4096 was measured at 3562 MiB and OOM-killed the reranker
+              # (see the sibling InferenceService) — 2048/1024 is what fits.
+              MEMINI_EMBED_MAX_ITEM_CHARS: "1500"
               MEMINI_RECALL_EMBED_TIMEOUT: 60s
               MEMINI_RERANK: http://litellm.ai:4000
               MEMINI_RERANK_MODEL: qwen3-reranker-0.6b
