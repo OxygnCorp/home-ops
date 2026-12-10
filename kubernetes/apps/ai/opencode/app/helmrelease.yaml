@@ -220,10 +220,15 @@ spec:
                   periodSeconds: 15
                   failureThreshold: 6
             # 7d: CPU P95 149m / P99 417m, max 2.63Gi memory.
+            # 30d memory: working-set max 2.63Gi across replica generations
+            # (usage peaks at 3.39Gi but that is reclaimable page cache from
+            # the workspace checkout). 3Gi keeps ~14% headroom over the real
+            # footprint without reserving 4Gi forever on the AI node; the 8Gi
+            # ceiling is the real burst guard and stays untouched.
             resources:
               requests:
                 cpu: 200m
-                memory: 4Gi
+                memory: 3Gi
               limits:
                 memory: 8Gi
     service:

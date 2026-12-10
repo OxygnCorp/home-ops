@@ -48,10 +48,12 @@ spec:
   # 120m. CPU 50m is deliberately below the P99 burst: the CRD has no CPU
   # limit field, so bursts ride on uncapped node capacity. `memory` also
   # sets limits.memory unless memoryLimit is given → ceiling decoupled.
+  # 30d confirms the same peak (working set 1.06Gi), so 1.25Gi keeps ~18%
+  # headroom instead of reserving 1.5Gi.
   resources:
     gpu: 1
     cpu: 50m
-    memory: 1536Mi
+    memory: 1280Mi
     memoryLimit: 2Gi
   extraArgs:
     - --embeddings

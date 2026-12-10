@@ -465,12 +465,17 @@ spec:
           secretKeyRef:
             name: toolhive-lightrag
             key: LIGHTRAG_API_KEY
+    # 30d: working set 186Mi — the 128Mi request was under the real usage,
+    # which put the pod above its request (and first in line for eviction
+    # under node pressure), while the 256Mi ceiling left only 70Mi against
+    # an OOM. 224Mi keeps ~20% over the observed peak; the ceiling is raised
+    # to absorb the import burst of the uv/python wrapper.
     resources:
       requests:
         cpu: 50m
-        memory: 128Mi
+        memory: 224Mi
       limits:
-        memory: 256Mi
+        memory: 512Mi
     # Prefer the dedicated AI worker (k8s-3) — same node as the lightrag
     # service it proxies — but stay schedulable on any node if it is
     # unavailable; the toleration unlocks the workload=ai:NoSchedule taint

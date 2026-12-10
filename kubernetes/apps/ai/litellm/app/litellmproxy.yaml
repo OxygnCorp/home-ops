@@ -140,11 +140,16 @@ spec:
   # retried against the fresh pod); 4Gi absorbs a spike on top of the plateau.
   # Requests from 7d metrics: per-pod CPU P95 42-287m across replica
   # generations (median ~150m), combined instantaneous max 909m over 2
-  # pods — bursts ride on uncapped CPU; 1.60Gi memory per pod.
+  # pods — bursts ride on uncapped CPU.
+  # Memory request is scheduling-only: the 4Gi limit guards the transient
+  # spikes above and is unchanged. Measured footprint is 1.12Gi/pod over 30d
+  # (1.24Gi counting the page cache) against 2Gi requested, so ~0.9Gi per pod
+  # was reserved for a burst the request cannot absorb anyway. The previous
+  # "1.60Gi per pod" note is not reproducible on either metric.
   resources:
     requests:
       cpu: 200m
-      memory: 2Gi
+      memory: 1792Mi
     limits:
       memory: 4Gi
   podAnnotations:
