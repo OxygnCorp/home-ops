@@ -9,8 +9,27 @@ and untouched.
 - **Discord**: bot puchu, allowlisted user + channel only (see the `hermes`
   1Password item).
 - **Memory**: memini, namespace `devclaw` (continuity with the old agent).
-- **MCP**: the litellm gateway with the instance's own virtual key (team
-  `mcp-devops`) — radar, flux, talos, github, grafana.
+- **MCP**: the litellm gateway with `KEY_FLEET_ORCHESTRATOR` — the default
+  profile *is* the orchestrator, so its team is `fleet-orchestrator`:
+  `radar_ro` (read-only Radar) and `github_ro` (read-only GitHub). Writes are
+  not available *on the MCP surface* by construction, not by prompt: there is
+  no `apply_resource`, no `manage_*` and no `merge_pull_request` in what the
+  gateway lets it enumerate.
+  Two surfaces sit outside that guarantee, deliberately:
+  - the `gh` CLI in the toolchain authenticates with the instance's
+    `GH_TOKEN` (same 1Password item). The gateway has no say there — if that
+    PAT carries repo write, `gh pr merge` still works. Keep it read-only if the
+    orchestrator is not supposed to merge.
+  - A2A: the profile keeps its `a2a` toolset and the `mainclaw-main` /
+    `mainclaw-nova` peers, which advertise `cluster` / `gitops` /
+    `infrastructure` capabilities. The orchestrator can therefore *delegate* a
+    cluster write to a peer; it never executes one itself. If that delegation
+    should not exist, remove the peers from `configmap.yaml` — the team ACL
+    cannot express it.
+  What it gave up to get here: `flux`, `talos_mcp`, `kubectl`, `grafana_ro`,
+  `context7`, `lens`, `konflate` (all on `mcp-devops`). The `devops` profile
+  directory still carries `fleet-devops` for diagnosis; the PR-review flow via
+  konflate is no longer reachable from the default profile.
 - **Toolchain**: `flate` (held at 0.8.0), `kustomize`, `kubeconform`, `helm`,
   `helmfile`, `gh`, `yq`, `jq`, `rg` — everything else through MCP.
 - **Web**: `devops.oxygn.dev` (webapp), behind Kanidm OIDC.

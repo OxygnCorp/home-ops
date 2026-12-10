@@ -5,6 +5,12 @@
 # The key is separate from the legacy shared `hermes`/`hermes-devops` keys on
 # purpose: those keep the whole mcp-devops server set until the migration is
 # finished, and rotating them is out of scope here.
+# Since the default profile of hermes-devops runs on this key, its PushSecret
+# below is load-bearing for the gateway too: `A2A_HERMES_DEVOPS` in the litellm
+# ExternalSecret templates `KEY_FLEET_ORCHESTRATOR` from the same 1Password
+# item, and ExternalSecret v2 templates are all-or-nothing. Deleting or
+# renaming this PushSecret/property is a gateway-wide SecretSyncedError, not
+# just a missing agent key.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMVirtualKey
 metadata:

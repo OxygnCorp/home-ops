@@ -1,7 +1,12 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmteam_v1alpha1.json
 # Hermes "orchestrator" profile: arbitrates and prioritises the kanban board,
-# owns the decision channel, never touches the cluster.
+# owns the decision channel, never executes a cluster write. The default
+# profile of the hermes-devops instance now runs on this team.
+# "Never" is scoped to what this key can do directly: it can still *delegate*
+# to an A2A peer that advertises cluster capabilities (mainclaw), and the
+# instance's `gh` CLI is authenticated outside the gateway. See the
+# hermes-devops README.
 # radar_ro is Radar's native /mcp-readonly surface (no apply/delete/patch/
 # manage_*), github_ro is the --read-only GitHub instance (no branch, no PR,
 # no merge, no issue writes). Deliberately absent: the rw `radar`, `grafana`
