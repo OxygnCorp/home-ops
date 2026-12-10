@@ -68,8 +68,10 @@ with the Kanidm account UUID (`sub`), then force-sync that secret:
 kubectl annotate externalsecret litellm-admin -n ai force-sync=$(date +%s)
 ```
 
-The reloader restarts the pods; the env reference is `optional: true`, so a
-missing field does not block startup. Until the field exists,
+`ai/litellm-secret-sync` replaces the pods within 15 min (a stakater reloader
+annotation cannot: litellm-operator reverts the patched pod template — see
+[Secret rotation](#secret-rotation)); the env reference is `optional: true`, so
+a missing field does not block startup. Until the field exists,
 `externalsecret litellm-admin` reports `SecretSyncedError`; that is expected
 and the proxy still starts. The next SSO login promotes that user to
 `proxy_admin` (LiteLLM applies `PROXY_ADMIN_ID` after creating the user and
@@ -196,8 +198,8 @@ logout button end the Kanidm session too (it affects every Kanidm app).
   logins.
 - The `kanidm-litellm-oidc` Secret appears asynchronously after the ConfigMap;
   pods may briefly be in `CreateContainerConfigError` until the provision
-  controller writes it (kubelet retries; the reloader also restarts on Secret
-  changes).
+  controller writes it (kubelet retries; `ai/litellm-secret-sync` also
+  replaces the pods on a Secret change).
 - The main `litellm` ExternalSecret uses the default `Replace` template merge
   policy: only the keys listed in `target.template.data` are written to
   `litellm-secret`. Optional values need their own ExternalSecret (as
@@ -206,6 +208,47 @@ logout button end the Kanidm session too (it affects every Kanidm app).
   virtual key into the proxy pod and make the pod restart on each key push.
 - Removing the component/env disables SSO; the Kanidm client and the
   `kanidm-litellm-oidc` Secret may need manual cleanup.
+
+## Secret rotation
+
+`Secret/litellm-secret` and the `kanidm-litellm-oidc` Secret are mounted as
+`env`/`envFrom`, and Kubernetes never refreshes an env value in a running pod.
+A 1Password rotation therefore leaves both pods on the old token — silently:
+the A2A `hermes-devops` route answers 401 while the peer gateway, restarted
+`~27 s` later by the reloader, already holds the new one (incidents 2026-12-09
+and 2026-12-10, Kanban `t_2b719378` / `t_8129c4e0`).
+
+The stakater reloader cannot fix this for `Deployment/litellm`: litellm-operator
+owns the resource and re-applies the pod template from the `LiteLLMProxy` CR
+every ~30 s, so the reloader patch (a ReplicaSet bump) is reverted about a
+second later and that ReplicaSet is scaled back to 0 before a single pod exists.
+`reloader.stakater.com/auto` was therefore removed from the CR — it only ever
+produced a `0/0` ReplicaSet per rotation.
+
+The replacement mechanism is the separate app `ai/litellm-secret-sync`
+(`kubernetes/apps/ai/litellm-secret-sync`, a CronJob every 15 min):
+
+- it hashes the `data` of every Secret/ConfigMap the `Deployment` template
+  references (`env.valueFrom`, `envFrom`, `volumes`, `projected`) and compares it
+  to the `litellm-secret-sync-state` ConfigMap;
+- on a change it deletes the pods **one at a time**, waiting for as many
+  replicas as before to be Ready again (never `0/2`);
+- the new fingerprint is only recorded once every replacement is Ready, so a
+  failed run is retried on the next tick instead of being forgotten. First run
+  (empty state) only records the current fingerprint — no restart.
+
+Operationally: after a rotation, expect the `litellm` pods to be replaced
+within 15 min without any action. To force it immediately, delete the state
+ConfigMap and run the Job once:
+
+```bash
+kubectl -n ai delete configmap litellm-secret-sync-state
+kubectl -n ai create job --from=cronjob/litellm-secret-sync litellm-secret-sync-manual
+```
+
+If the pods are still on the old value afterwards, check the Job logs
+(`kubectl -n ai logs job/litellm-secret-sync-manual`) for the `fingerprint=`
+line and the `Role` bindings.
 
 ## MCP
 
@@ -642,9 +685,12 @@ Operational notes:
   `exposeAgents` entry, one virtual key, and one `extraConfig.agents` entry.
   Removing an agent is the reverse; leave its virtual key in place if it
   still needs per-agent spend tracking.
-- **Rotation:** all three workloads have stakater reloader annotations, so a
-  1Password rotation rolls them automatically; expect a transient 401 window
-  while the rollouts complete.
+- **Rotation:** a 1Password rotation never reaches a running pod: Kubernetes
+  does not refresh `env`/`envFrom` values. `ai/litellm-secret-sync` deletes the
+  `litellm` pods one at a time within 15 min (see
+  [Secret rotation](#secret-rotation)); `hermes` and `hermes-devops` are not
+  operator-owned and keep a stakater reloader annotation. Expect a transient
+  401 window while the rollouts complete.
 - **Permissions & discovery:** invocation and discovery read grants
   differently. With no grant at all, direct invocation (`POST /a2a/<agent>`)
   is unrestricted, but `/v1/agents` and `agent_search` return nothing —
