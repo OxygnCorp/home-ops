@@ -18,7 +18,8 @@
 #   3. on change, replace the pods one at a time, waiting until as many
 #      replicas as before are Ready again (a rollout is never 0/N);
 #   4. only record the new fingerprint once every replacement is Ready, so a
-#      failure is retried on the next run instead of being silently forgotten.
+#      failure is retried on the next scheduled run instead of being silently
+#      forgotten (the CronJob runs with backoffLimit: 0 on purpose).
 #
 # Deleting a pod (rather than patching the template) is the only mechanism that
 # works here: the operator only reverts template changes, it does not prevent

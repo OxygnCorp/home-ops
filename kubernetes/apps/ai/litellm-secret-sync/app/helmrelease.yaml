@@ -24,6 +24,12 @@ spec:
           timeZone: Europe/Paris
           concurrencyPolicy: Forbid
           startingDeadlineSeconds: 300
+          # No in-run retry: the script is not idempotent within a single failed
+          # run -- it only records the new fingerprint at the very end, so a
+          # backoff retry would replay the replacement against the same state and
+          # delete pods that were already refreshed. Let the next scheduled tick
+          # do it instead (the state is unchanged, so nothing is forgotten).
+          backoffLimit: 0
           successfulJobsHistory: 1
           failedJobsHistory: 3
         pod:

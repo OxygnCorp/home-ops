@@ -68,7 +68,7 @@ with the Kanidm account UUID (`sub`), then force-sync that secret:
 kubectl annotate externalsecret litellm-admin -n ai force-sync=$(date +%s)
 ```
 
-`ai/litellm-secret-sync` replaces the pods within 15 min (a stakater reloader
+`ai/litellm-secret-sync` replaces the pods at the next 15-minute tick (a stakater reloader
 annotation cannot: litellm-operator reverts the patched pod template — see
 [Secret rotation](#secret-rotation)); the env reference is `optional: true`, so
 a missing field does not block startup. Until the field exists,
@@ -237,14 +237,18 @@ The replacement mechanism is the separate app `ai/litellm-secret-sync`
   failed run is retried on the next tick instead of being forgotten. First run
   (empty state) only records the current fingerprint — no restart.
 
-Operationally: after a rotation, expect the `litellm` pods to be replaced
-within 15 min without any action. To force it immediately, delete the state
-ConfigMap and run the Job once:
+Operationally: after a rotation, no action is needed — the pods are replaced by
+the next scheduled run (at most 15 min later, plus the rolling time of one pod
+at a time). To trigger it immediately, run the Job once:
 
 ```bash
-kubectl -n ai delete configmap litellm-secret-sync-state
 kubectl -n ai create job --from=cronjob/litellm-secret-sync litellm-secret-sync-manual
 ```
+
+Do **not** delete `litellm-secret-sync-state` first: an empty state is treated as
+a first run, so the script records the *current* (already rotated) fingerprint
+and replaces no pod — the pods keep the old value and no automatic correction is
+left.
 
 If the pods are still on the old value afterwards, check the Job logs
 (`kubectl -n ai logs job/litellm-secret-sync-manual`) for the `fingerprint=`
@@ -687,7 +691,7 @@ Operational notes:
   still needs per-agent spend tracking.
 - **Rotation:** a 1Password rotation never reaches a running pod: Kubernetes
   does not refresh `env`/`envFrom` values. `ai/litellm-secret-sync` deletes the
-  `litellm` pods one at a time within 15 min (see
+  `litellm` pods one at a time at the next 15-minute tick (see
   [Secret rotation](#secret-rotation)); `hermes` and `hermes-devops` are not
   operator-owned and keep a stakater reloader annotation. Expect a transient
   401 window while the rollouts complete.
