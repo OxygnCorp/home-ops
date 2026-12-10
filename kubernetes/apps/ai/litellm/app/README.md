@@ -305,7 +305,9 @@ relay; the negative test below is the proof.
 
 **GitHub merge is structurally impossible** from every fleet key:
 `merge_pull_request` is absent from `github_write`, and `github_ro` has no write
-tool at all. There is no gateway-side per-tool allowlist in the operator CRDs
+tool at all. That is a guarantee about the *gateway* surface only: the
+`hermes-devops` toolchain also ships a `gh` CLI authenticated with its own
+`GH_TOKEN`, which the gateway never sees (see that app's README). There is no gateway-side per-tool allowlist in the operator CRDs
 (`LiteLLMTeam.spec.mcpServers` is server-granular, `LiteLLMVirtualKey` only
 exposes `mcpToolsets` and no toolset CRD is installed), which is exactly why the
 split is done with two server instances instead.
@@ -463,6 +465,17 @@ mcp "$D" '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"mcp_to
 M=$(key meta)
 curl -s http://litellm.ai.svc.cluster.local:4000/v1/models -H "Authorization: Bearer $M" >/dev/null # model access still works
 mcp "$M" '{"jsonrpc":"2.0","id":7,"method":"tools/list","params":{}}'   # -> empty / 403, no server
+
+# 5. A2A after an identity switch (e.g. the default profile moving to the
+#    orchestrator key): the instance and the broker must present the same key.
+#    Wait for BOTH pods to roll before reading a 401 as a regression —
+#    `A2A_PEER_TOKENS` and `A2A_HERMES_DEVOPS` live in two different
+#    Kustomizations, so a reload window where one side is still on the old key
+#    is expected, not broken.
+O=$(key orchestrator)
+curl -s -o /dev/null -w '%{http_code}\n' \
+  http://litellm.ai.svc.cluster.local:4000/a2a/hermes-devops -H "Authorization: Bearer $O"
+#   -> anything but 401 once both rolled
 ```
 
 ### Tool search default (`litellmproxy.yaml`)
