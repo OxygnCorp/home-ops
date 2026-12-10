@@ -8,6 +8,7 @@ resources:
   - ./externalsecret.yaml
   - ./configmap.yaml
   - ./kopiaignore.yaml
+  - ./prometheusrule.yaml
 configMapGenerator:
   # Real mise/config.toml so Renovate's mise manager bumps the tool pins.
   - name: hermes-devops-mise

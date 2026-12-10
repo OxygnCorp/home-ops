@@ -1,0 +1,67 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: hermes-devops
+spec:
+  groups:
+    - name: hermes-devops.rules
+      rules:
+        - alert: HermesDevopsMemoryNearLimit
+          # The agent's shell commands run inside this container's cgroup
+          # (terminal.backend: local), so a runaway render or install can walk
+          # usage up to the limit. Ratio (not absolute) survives limit changes.
+          # Fast spikes are covered by the cluster-wide OomKilled alert.
+          expr: |-
+            max by (namespace, pod) (
+              container_memory_working_set_bytes{
+                namespace="ai", container="app", pod=~"hermes-devops-.*"
+              }
+            )
+              / on (namespace, pod)
+            max by (namespace, pod) (
+              kube_pod_container_resource_limits{
+                namespace="ai", container="app", resource="memory", pod=~"hermes-devops-.*"
+              }
+            )
+              > 0.9
+          for: 10m
+          annotations:
+            summary: >-
+              {{ $labels.pod }} has been using {{ $value | humanizePercentage }} of its memory
+              limit for 10m — an agent command is eating the gateway's headroom
+          labels:
+            severity: warning
+        - alert: HermesDevopsMemoryGrowing
+          # 2026-12-10: memory climbed 318Mi -> 1.8Gi over six hours inside a
+          # 2Gi limit and the pod was OOMKilled. That ramp (~250Mi/h) no longer
+          # approaches the 6Gi limit, and at this one-hour horizon the
+          # projection only beats the ratio rule for steep ramps — more than
+          # ~5% of the limit per hour (~300Mi/h here) — where it fires an hour
+          # before the limit is hit. Bursts that kill in minutes are only
+          # visible after the fact via the cluster-wide OomKilled alert.
+          expr: |-
+            predict_linear(
+              max by (namespace, pod) (
+                container_memory_working_set_bytes{
+                  namespace="ai", container="app", pod=~"hermes-devops-.*"
+                }
+              )[1h:5m],
+              3600
+            )
+              / on (namespace, pod)
+            max by (namespace, pod) (
+              kube_pod_container_resource_limits{
+                namespace="ai", container="app", resource="memory", pod=~"hermes-devops-.*"
+              }
+            )
+              > 0.95
+          for: 15m
+          annotations:
+            summary: >-
+              {{ $labels.pod }} memory is projected to hit its limit within the hour
+              ({{ $value | humanizePercentage }} of limit projected) — check for a runaway
+              agent command
+          labels:
+            severity: warning
