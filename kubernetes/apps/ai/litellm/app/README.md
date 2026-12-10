@@ -346,12 +346,17 @@ each profile config from that env var at every pod start, expanding only that
 one variable so other `$VAR` references in a user-edited profile are left alone.
 
 `LITELLM_API_KEY` (the default profile, i.e. `/opt/data/config.yaml`) is the
-exception: it keeps the long-lived `hermes-devops` virtual key and its
-`mcp-devops` team, so the runtime already in service did not change identity
-with the split. The default profile therefore still has `radar` read-write and
-`github-merge_pull_request`; the merge guarantee below is about the five fleet
-keys. Only the profile directories carry a fleet key — `devops` gets
-`KEY_FLEET_DEVOPS` like the other four, via the `LITELLM_API_KEY_DEVOPS` alias.
+orchestrator: it presents `KEY_FLEET_ORCHESTRATOR` and therefore the
+`fleet-orchestrator` team (`radar_ro`, `github_ro`). The instance that was
+already in service used to run on the long-lived `hermes-devops` key and its
+`mcp-devops` team — that key stays in 1Password and in `virtualkeys/`, but
+nothing binds the instance to it any more, so the default profile has no
+`radar` read-write surface and no `github-merge_pull_request`: the merge
+guarantee below now covers it as it covers the five fleet keys. Only the
+profile directories carry a fleet key besides that one — `devops` gets
+`KEY_FLEET_DEVOPS` via the `LITELLM_API_KEY_DEVOPS` alias, and an `orchestrator`
+directory, if it still exists, resolves to the same key as the default profile
+(harmless, same identity).
 A2A follows the default profile: `A2A_PEER_TOKENS` here and `A2A_HERMES_DEVOPS`
 in `ai/litellm/app/externalsecret.yaml` both present that same key.
 
@@ -418,8 +423,8 @@ without a manual restart. Consequences worth remembering: a new
 profile needs a `KEY_FLEET_*` field **and** a matching `LITELLM_API_KEY_<NAME>`
 line to be wired; the profile's provider block must point at the same LiteLLM
 gateway; and `A2A_HERMES_DEVOPS` in this app's `externalsecret.yaml` must keep
-tracking the **default profile's** key (`LITELLM_API_KEY_HERMES_DEVOPS`), never
-a fleet key — that is the identity the instance presents to its A2A peers
+tracking the **default profile's** key (`KEY_FLEET_ORCHESTRATOR`), never
+another fleet key — that is the identity the instance presents to its A2A peers
 (`A2A_PEER_TOKENS` on the `hermes-devops` side). `devops` is special only by its
 `LITELLM_API_KEY_DEVOPS` alias into the same loop.
 

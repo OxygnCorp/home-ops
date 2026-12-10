@@ -9,8 +9,10 @@ and untouched.
 - **Discord**: bot puchu, allowlisted user + channel only (see the `hermes`
   1Password item).
 - **Memory**: memini, namespace `devclaw` (continuity with the old agent).
-- **MCP**: the litellm gateway with the instance's own virtual key (team
-  `mcp-devops`) — radar, flux, talos, github, grafana.
+- **MCP**: the litellm gateway with `KEY_FLEET_ORCHESTRATOR` — the default
+  profile *is* the orchestrator, so its team is `fleet-orchestrator`:
+  `radar_ro` (read-only Radar) and `github_ro` (read-only GitHub). Writes are
+  not available to it by construction, not by prompt.
 - **Toolchain**: `flate` (held at 0.8.0), `kustomize`, `kubeconform`, `helm`,
   `helmfile`, `gh`, `yq`, `jq`, `rg` — everything else through MCP.
 - **Web**: `devops.oxygn.dev` (webapp), behind Kanidm OIDC.
