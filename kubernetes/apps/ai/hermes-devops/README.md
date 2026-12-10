@@ -32,6 +32,14 @@ and untouched.
   konflate is no longer reachable from the default profile.
 - **Toolchain**: `flate` (held at 0.8.0), `kustomize`, `kubeconform`, `helm`,
   `helmfile`, `gh`, `yq`, `jq`, `rg` — everything else through MCP.
+- **Scoped renders**: keep `flate test`/`diff` scoped to one app
+  (`flate test hr <app> --path ./kubernetes/apps`, ~190 MiB peak). A
+  whole-tree render peaks near 2.2 GiB (and a whole-tree `diff` 1.7 GiB,
+  measured 2026-12-10) — that fits the 6 GiB limit since #6494, but buys
+  nothing: `Flate Validate` CI renders the whole tree on every PR and
+  konflate diffs it. Likewise an in-pod `mise install` of the repo
+  toolchain (~1.5 GiB peak, 2.9 GiB on disk) is pointless here; the nine
+  pinned tools are already symlinked into `PATH` by `install-tools`.
 - **Web**: `devops.oxygn.dev` (webapp), behind Kanidm OIDC.
 - **A2A**: `hermes-devops` at `http://hermes-devops.ai.svc.cluster.local:9900`,
   peer identity `litellm-devops`.

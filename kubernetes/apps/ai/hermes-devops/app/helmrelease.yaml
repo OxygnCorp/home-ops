@@ -390,6 +390,13 @@ spec:
                   secretKeyRef:
                     name: hermes-devops
                     key: DISCORD_DEVOPS_CHANNEL_ID
+              # Pin mise to the shared store the install-tools init container
+              # already populated. Without this, an in-pod `mise install` writes
+              # a second, per-profile copy under $HOME/.local (2.1GiB of tools +
+              # 822MiB of download cache measured on 2026-12-10) that no one
+              # reuses: /mise/ is kopiaignored, a per-profile home is not.
+              # Tools belong in app/mise/config.toml, not in an in-pod install.
+              MISE_DATA_DIR: /opt/data/mise
               # Toolchain dir holds only mise + the nine allowlisted tools, so
               # it cannot shadow the image's python3/node.
               PATH: /opt/data/tools/bin:/opt/hermes/bin:/opt/hermes/.venv/bin:/opt/data/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
