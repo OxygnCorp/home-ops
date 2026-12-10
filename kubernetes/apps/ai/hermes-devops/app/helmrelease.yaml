@@ -396,12 +396,20 @@ spec:
             envFrom:
               - secretRef:
                   name: hermes-devops
+            # The limit is the real guardrail: `terminal.backend: local` runs every
+            # agent shell command (git clones, mise installs, a full-tree
+            # `flate test hr`) inside this cgroup alongside the ~600Mi idle
+            # gateway, and 2Gi was OOMKilled 3x on 2026-12-10. The request stays
+            # at 1Gi on purpose: the busiest node already carries ~93% of its
+            # allocatable requests and the pod has no node pinning, so a larger
+            # request risks it going Pending. Consequence: the pod is Burstable
+            # and can still be evicted under node memory pressure.
             resources:
               requests:
                 cpu: 150m
                 memory: 1Gi
               limits:
-                memory: 2Gi
+                memory: 6Gi
             ports:
               - containerPort: &port 8642
                 name: http
