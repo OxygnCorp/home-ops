@@ -4,10 +4,6 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: lightrag
-  labels:
-    # Net-new CNPG cluster: plain initdb, no Barman recovery (see
-    # kubernetes/flux/cluster/ks.yaml). Remove after the first scheduled backup.
-    components.postgres/cnpg: init
 spec:
   commonMetadata:
     labels:

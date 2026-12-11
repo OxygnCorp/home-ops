@@ -11,13 +11,15 @@ CloudNativePG-backed Postgres component. Default Postgres for all apps in this r
 
 ## Bootstrap behavior
 
-The component's `Cluster` CR defaults to `bootstrap.recovery` from Barman at `s3://postgresql/${APP}/${APP}/`. A torn-down cluster (delete the `Cluster` CR + PVCs) rebuilds itself from the latest base backup + replays WAL. Same-path same-`serverName` rebuilds work because of the `cnpg.io/skipEmptyWalArchiveCheck: enabled` annotation — the recovered cluster inherits the source's `system_identifier` and writes new WAL on a new timeline (no name collisions).
+The component's `Cluster` CR defaults to `bootstrap.recovery` from Barman at `s3://postgres-backup-v1/${APP}/` (the `ObjectStore`'s `destinationPath` plus the `serverName: ${APP}` object prefix). A torn-down cluster (delete the `Cluster` CR + PVCs) rebuilds itself from the latest base backup + replays WAL. Same-path same-`serverName` rebuilds work because of the `cnpg.io/skipEmptyWalArchiveCheck: enabled` annotation — the recovered cluster inherits the source's `system_identifier` and writes new WAL on a new timeline (no name collisions).
 
 That default works for any app that already has a Barman base backup at the destination. For a brand-new app with **no** prior backup, use the init flow instead.
 
+`bootstrap` and `externalClusters` are read by the CNPG operator **only at Cluster creation**: on a live cluster this stanza is inert (the operator keeps serving the existing instances). That is why it can stay in Git permanently — it is the DR path, not a migration.
+
 ### Adding a net-new DB (no prior backup)
 
-For a brand-new app — i.e. nothing exists at `s3://postgresql/${APP}/` yet — `bootstrap.recovery` would fail with "no target backup found." Use the `components.postgres/cnpg=init` label on the consuming Flux Kustomization to switch to plain `initdb`.
+For a brand-new app — i.e. nothing exists at `s3://postgres-backup-v1/${APP}/` yet — `bootstrap.recovery` would fail with "no target backup found." Use the `components.postgres/cnpg=init` label on the consuming Flux Kustomization to switch to plain `initdb`.
 
 Concretely, an app's Flux Kustomization looks like:
 
@@ -38,7 +40,7 @@ spec:
       failed: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'False')
       current: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'True')
   interval: 1h
-  path: ./kubernetes/apps/base/.../myapp
+  path: ./kubernetes/apps/<namespace>/<app>/app
   postBuild:
     substitute:
       APP: *app
@@ -51,24 +53,36 @@ spec:
   wait: false
 ```
 
-What the label does (via the patch in [`clusters/main/apps.yaml`](../../clusters/main/apps.yaml)): strips `spec.bootstrap.recovery` and `spec.externalClusters`, replacing `bootstrap` with a plain `initdb` that creates a database + owner role named `${POSTGRES_USERNAME:=${APP}}`. CNPG generates the role's password into the `${APP}-app` Secret as usual.
+What the label does (via the patch in [`kubernetes/flux/cluster/ks.yaml`](../../flux/cluster/ks.yaml)): replaces `spec.bootstrap` with a plain `initdb` that creates a database + owner role named `${POSTGRES_USERNAME:=${APP}}`, and removes `spec.externalClusters`. CNPG generates the role's password into the `${APP}-app` Secret as usual. The Barman `ObjectStore`, the WAL archiving plugin and the `ScheduledBackup` are **not** affected: WAL is archived and backups run from day one, which is what makes the later switch to recovery possible.
 
-**After the first scheduled backup lands** (Sunday 01:30 cron, or after manually creating a one-shot `Backup` CR), **remove the `cnpg: init` label**. Future cluster rebuilds will then follow the default `recovery` path. Keeping the label after a backup exists is harmless during normal operation (bootstrap is only consulted at cluster creation), but it would prevent a rebuild from restoring data if you ever destroy and recreate the cluster.
+**Once the first base backup has landed** (daily 01:30 UTC cron, or immediately if you create a one-shot `Backup` CR), **remove the `cnpg: init` label**. Keeping it is harmless during normal operation (bootstrap is only read at Cluster creation) but it would leave the DR path disabled: a rebuild would come up empty instead of restoring. Removing it is also inert at runtime — Flux updates the spec, the operator ignores it, nothing restarts.
 
-To force an immediate backup so you can drop the label sooner:
+To force a backup so you can drop the label sooner:
 
 ```sh
 kubectl apply -f - <<EOF
 apiVersion: postgresql.cnpg.io/v1
 kind: Backup
-metadata: { name: ${APP}-initial, namespace: ${NAMESPACE} }
-spec: { cluster: { name: ${APP} }, method: barmanObjectStore }
+metadata:
+  name: ${APP}-initial
+  namespace: ${NAMESPACE}
+spec:
+  cluster:
+    name: ${APP}
+  method: plugin            # `method: barmanObjectStore` would be rejected by the webhook
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+    parameters:
+      barmanObjectName: ${APP}   # ObjectStore of the component, named after APP
+      serverName: ${APP}
 EOF
 ```
 
+Confirm it really landed before dropping the label: `Backup.status.phase: completed`, the Cluster condition `LastBackupSucceeded=True`, and `ObjectStore.status.serverRecoveryWindow.<APP>.lastSuccessfulBackupTime` set (the `barman_cloud_cloudnative_pg_io_last_available_backup_timestamp` metric tracks it too).
+
 ## Backups
 
-Weekly full backups via the `ScheduledBackup` resource (Sunday 01:30, see `scheduledbackup.yaml`). Continuous WAL archiving to the same `s3://postgresql/${APP}/${APP}/` prefix. `retentionPolicy: 7d`.
+Daily base backups via the `ScheduledBackup` resource (`0 30 1 * * *` → 01:30 UTC every day, `immediate: true` so a fresh cluster gets one right away; see `scheduledbackup.yaml`). Continuous WAL archiving to the same `s3://postgres-backup-v1/${APP}/` prefix through the `barman-cloud.cloudnative-pg.io` plugin (`isWALArchiver: true`). `retentionPolicy: 15d`.
 
 ## Connecting from an app
 
