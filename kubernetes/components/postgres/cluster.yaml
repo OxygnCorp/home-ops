@@ -1,5 +1,20 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com//postgresql.cnpg.io/cluster_v1.json
+#
+# Permanent recovery stanza (DR path, not a migration path).
+#
+# `spec.bootstrap` and `spec.externalClusters` below are read by the CNPG operator
+# ONLY when the Cluster object is created. On a running cluster the operator keeps
+# serving the existing instances and ignores changes to them — so this stanza is
+# inert at runtime and safe to keep in Git forever. It only kicks in when the
+# Cluster is created again (e.g. Cluster CR + PVCs deleted): the new cluster then
+# restores the latest base backup from the app's Barman archive and replays WAL.
+#
+# Opt-out: a brand-new app (no base backup in the archive yet) cannot recover —
+# it sets the `components.postgres/cnpg: init` label on its Flux Kustomization,
+# which replaces `bootstrap` with initdb and drops `externalClusters`
+# (patch in kubernetes/flux/cluster/ks.yaml). Remove that label once the first
+# scheduled backup has landed; removal is inert on the running cluster.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -39,6 +54,17 @@ spec:
       source: ${APP}
       database: ${APP}
       owner: ${APP}
+      # Recovery point. Unset = replay every WAL available in the archive
+      # (recommended: a rebuilt cluster should come back as close as possible
+      # to where it died). `recoveryTarget` is the only knob to change for a
+      # deliberate point-in-time restore / PITR drill:
+      # recoveryTarget:
+      #   targetTime: "2026-12-11 01:30:00+00"      # stop at a timestamp (UTC)
+      #   # targetLSN: "0/1A000000"                 # ... or at a WAL LSN
+      #   # targetName: before-migration            # ... or at a named restore point
+      #   # targetImmediate: true                   # ... or at the first consistent state
+      #   # exclusive: true                         # stop just before the target, not on it
+      #   # backupID: 20261211T013000               # start from this base backup instead of the latest
   plugins:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true
