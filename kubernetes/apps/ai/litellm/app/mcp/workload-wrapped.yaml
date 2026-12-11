@@ -108,7 +108,7 @@ spec:
       # Boot-time npm install + plain-binary child (no per-session npx): see
       # litellm-arr above for the npx cache race rationale.
       # renovate: datasource=npm depName=@jhomen368/overseerr-mcp
-      - npm install -g --no-audit --no-fund supergateway @jhomen368/overseerr-mcp@2.3.1 && exec supergateway --stdio overseerr-mcp --outputTransport streamableHttp --streamableHttpPath /mcp --port 8010 --stateful --sessionTimeout 600000
+      - npm install -g --no-audit --no-fund supergateway @jhomen368/overseerr-mcp@2.3.2 && exec supergateway --stdio overseerr-mcp --outputTransport streamableHttp --streamableHttpPath /mcp --port 8010 --stateful --sessionTimeout 600000
     env:
       - name: HOME
         value: /tmp
