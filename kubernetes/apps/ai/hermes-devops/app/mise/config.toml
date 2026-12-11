@@ -8,7 +8,7 @@
 "aqua:kubernetes-sigs/kustomize" = "5.6.0"
 "aqua:helm/helm" = "4.3.3"
 "aqua:helmfile/helmfile" = "1.8.7"
-"gh" = "2.106.1"
+"gh" = "2.107.0"
 "yq" = "4.54.3"
 "jq" = "1.8.2"
 "rg" = "16.0.0"
