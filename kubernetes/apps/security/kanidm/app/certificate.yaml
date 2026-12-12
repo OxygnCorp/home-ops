@@ -13,7 +13,10 @@ spec:
     name: letsencrypt-production
   privateKey:
     algorithm: ECDSA
-    size: 256
+    # P-384, CNSA 2.0 minimum. rustls (kanidm's TLS stack) supports
+    # ecdsa_secp384r1_sha384; the cert is served from idm-oxygn-dev-tls, which
+    # kanidm only re-reads on restart (see the deployment note).
+    size: 384
     rotationPolicy: Always
   secretName: idm-oxygn-dev-tls
   usages:

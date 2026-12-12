@@ -13,3 +13,16 @@ spec:
   dnsNames:
     - "oxygn.dev"
     - "*.oxygn.dev"
+  privateKey:
+    # ECDSA P-384 (CNSA 2.0 minimum / NIST P-384). Without a privateKey block
+    # cert-manager defaulted to RSA 2048 for this certificate, so this is a key
+    # *type* change: cert-manager re-issues immediately and spends one
+    # letsencrypt-production issuance for oxygn.dev + *.oxygn.dev (5 duplicate
+    # certificates per 7 days: validate the sequence against
+    # letsencrypt-staging first).
+    algorithm: ECDSA
+    size: 384
+    # Never rotated the key before (the cert-manager default is Never). Always
+    # now, so every LE renewal also rotates the private key; the Secret is
+    # pushed to 1Password by PushSecret/oxygn-dev-tls right after issuance.
+    rotationPolicy: Always
