@@ -33,7 +33,7 @@ jobs:
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           # renovate: datasource=github-releases depName=jdx/mise
-          version: v2026.12.5
+          version: v2026.12.6
           # Only install what this job needs (version pinned in .mise/config.toml).
           install_args: github:home-operations/flate
           cache: true
