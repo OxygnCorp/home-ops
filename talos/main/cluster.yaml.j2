@@ -162,3 +162,29 @@ contents: |
   [nfsrahead]
   nfs4=16384
   default=128
+---
+# UPS supervision: the nut-client extension runs upsmon on every node as a
+# *secondary* of the LAN NUT server (Synology DSM, 10.10.10.20:3493 — the
+# ups@192.168.42.80 of upstream onedr0p/home-ops does not exist on this LAN).
+# A secondary only consumes UPS status and powers off when the server raises
+# FSD: deliberately no POWERDOWNFLAG, and the server-side `[talos]` account in
+# /etc/nut/upsd.users must stay `upsmon secondary` without `actions = FSD` or
+# `instcmds` — otherwise this password becomes a remote kill switch. Timers are
+# the NUT defaults made explicit (DEADTIME = 3 × POLLFREQ); HOSTSYNC bounds how
+# long a secondary waits for the server's FSD before shutting down on its own.
+# The password is a vals reference expanded at render time from the single
+# `talos` 1Password item (`just talos secrets-env` → `ref+envsubst`), so it is
+# never committed; render-config refuses to render while it is missing.
+apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: nut-client
+configFiles:
+  - mountPath: /usr/local/etc/nut/upsmon.conf
+    content: |-
+      MONITOR ups@10.10.10.20 1 talos ref+envsubst://$NUT_UPSMON_PASSWORD secondary
+      MINSUPPLIES 1
+      POLLFREQ 5
+      POLLFREQALERT 5
+      HOSTSYNC 15
+      DEADTIME 15
+      SHUTDOWNCMD "/sbin/poweroff"

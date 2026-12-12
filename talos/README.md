@@ -43,7 +43,7 @@ The composed result is guarded (type per role, CP docs present, no duplicate lis
 Two conventions keep the layers honest:
 
 - **Directory placement is the single source of truth for a node's role.** The role is inferred from which `nodes/` subdirectory contains `<node>.yaml.j2`, and `machine.type` is set by the role layer — a node cannot claim one role by filename and another by content.
-- **Secrets never live in this repo.** All sensitive values (CAs, tokens, cluster secret) live in the single `talos` 1Password item, fetched once per secrets TTL window by `just talos secrets-env` (cached at `${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/talos-cache/secrets.env`, `TALOS_SECRETS_TTL` seconds — default 3600) and expanded by `vals` via `ref+envsubst://` at render time.
+- **Secrets never live in this repo.** All sensitive values (CAs, tokens, cluster secret, UPS monitor password) live in the single `talos` 1Password item, fetched once per secrets TTL window by `just talos secrets-env` (cached at `${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/talos-cache/secrets.env`, `TALOS_SECRETS_TTL` seconds — default 3600) and expanded by `vals` via `ref+envsubst://` at render time.
 
 Versions are pinned in the layer templates: Talos `v1.14.4` installer image and kubelet image `v1.37.1` in `cluster.yaml.j2`; the four control-plane component images `v1.37.1` in `controlplane.yaml.j2`.
 
@@ -51,10 +51,30 @@ Versions are pinned in the layer templates: Talos `v1.14.4` installer image and 
 
 The schematic defines the Image Factory build (system extensions, kernel args) and is **per role**:
 
-- `controlplane/schematic.yaml`: `qemu-guest-agent` (Proxmox), `drbd` (Miroir replication), PCI passthrough kernel args (`intel_iommu=on iommu=pt`)
-- `worker/schematic.yaml`: NVIDIA kernel modules (`nonfree-kmod-nvidia-lts`) + container toolkit, `intel-ucode`, same IOMMU args
+- `controlplane/schematic.yaml`: `qemu-guest-agent` (Proxmox), `drbd` (Miroir replication), `nut-client` (UPS), PCI passthrough kernel args (`intel_iommu=on iommu=pt`)
+- `worker/schematic.yaml`: NVIDIA kernel modules (`nonfree-kmod-nvidia-lts`) + container toolkit, `intel-ucode`, `nut-client` (UPS), same IOMMU args
 
 `just talos schematic-id <node>` POSTs the role's schematic to the factory and returns a content-addressed ID, templated into the installer image reference and used by `download-image`, `machine-image` and `upgrade-node`. Per-node schematic overrides are supported: `nodes/*/<node>.schematic.yaml.j2` wins over the role schematic when present (none today).
+
+## UPS supervision (`nut-client`)
+
+Every node runs `upsmon` via the `siderolabs/nut-client` extension, configured by the `ExtensionServiceConfig`/`nut-client` document in `main/cluster.yaml.j2` (base layer, so every role gets it). The nodes are NUT **secondaries**: the NUT server is the Synology DSM at `10.10.10.20:3493` (upstream's `192.168.42.80` does not exist on this LAN). A secondary only consumes UPS status and powers off when the server raises FSD. Deliberate consequences:
+
+- no `POWERDOWNFLAG` (only a primary sets it), and the server-side `[talos]` entry in `/etc/nut/upsd.users` must be `upsmon secondary` **without** `actions = FSD` or `instcmds` — otherwise the password in the node config becomes a remote kill switch;
+- that entry must also be allowed by the DSM NUT ACL, which filters by source IP (NUT is cleartext on tcp/3493); node traffic reaches the NAS SNATed to `10.10.10.10-13`, i.e. exactly the four node IPs.
+
+The `upsmon.conf` password is `ref+envsubst://$NUT_UPSMON_PASSWORD`, expanded at render time from the single `talos` 1Password item (vault `home-ops`). The field is part of the `REQUIRED` set in `secrets-env`, and `render-config` statically checks every `ref+envsubst://$FIELD` of the three layers against the environment before composing, so a missing or misspelled field aborts the render instead of shipping an `upsmon.conf` that cannot authenticate (silently unprotected UPS).
+
+Installing the extension changes the role's schematic ID, therefore its installer image: nothing works until `just talos upgrade-node <node>` runs on each node, and the `ExtensionServiceConfig` document only lands on the node with the next `just talos apply-node <node>` (config and image are two separate steps; the document is inert until the extension exists). Verify afterwards — the file lives in the extension's mount namespace, not on the host:
+
+```sh
+talosctl -n <node> get extensionserviceconfigs   # nut-client doc present
+talosctl -n <node> service ext-nut-client        # STATE Running, no crash loop
+talosctl -n <node> logs ext-nut-client           # "Communications with UPS ... established"
+talosctl -n <node> get machineconfig -o yaml | yq 'select(.name == "nut-client")'
+```
+
+`talosctl read /usr/local/etc/nut/upsmon.conf` does **not** work: the file is bind-mounted read-only inside the extension container only.
 
 ## Gotchas
 

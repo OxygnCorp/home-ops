@@ -70,6 +70,18 @@ render-config node:
     fi
     [ -s "$workdir/base.yaml" ] || { echo "error: cluster.yaml.j2 rendu vide" >&2; exit 1; }
     [ -s "$workdir/role.yaml" ] || { echo "error: ${role}.yaml.j2 rendu vide" >&2; exit 1; }
+    # Garde secrets : chaque `ref+envsubst://$FIELD` des trois couches doit être
+    # présent et non vide dans l'environnement. vals remplace silencieusement une
+    # variable absente par une chaîne vide : un champ 1Password oublié ou mal
+    # orthographié donnerait p.ex. un upsmon.conf au mot de passe vide — rendu
+    # valide, onduleur qui ne protège plus rien. Nommer le champ et échouer.
+    missing=""
+    for field in $(grep -hoE 'ref\+envsubst://\$[A-Za-z_][A-Za-z0-9_]*' \
+        "${src}/main/cluster.yaml.j2" "${src}/main/${role}.yaml.j2" "${node_j2}" 2>/dev/null \
+        | sed 's/.*\$//' | sort -u); do
+        [ -n "${!field:-}" ] || missing="${missing} ${field}"
+    done
+    [ -z "${missing}" ] || { echo "error: garde secrets — champ(s) vide(s) ou absent(s) de l'item 1Password 'talos':${missing}" >&2; exit 1; }
     composed="$(talosctl machineconfig patch "$workdir/base.yaml" -p "@$workdir/role.yaml" ${PATCH_ARGS[@]+"${PATCH_ARGS[@]}"})"
     # NB: yq -e sur multi-docs exit 1 si le DERNIER doc ne matche pas (null) —
     # on évalue sans -e et on teste la sortie.
@@ -192,7 +204,7 @@ diff-config node:
     diff "$workdir/render.norm.json" "$workdir/live.norm.json"
 
 [private]
-[doc('Fetch the single `talos` 1Password item once (1 API request), validate its 14 fields, cache as a sourceable env file in tmpfs (TALOS_SECRETS_TTL seconds, default 3600; 0 forces refresh — ref #5071). Echoes the cache path.')]
+[doc('Fetch the single `talos` 1Password item once (1 API request), validate its 15 fields, cache as a sourceable env file in tmpfs (TALOS_SECRETS_TTL seconds, default 3600; 0 forces refresh — ref #5071). Echoes the cache path.')]
 [script]
 secrets-env:
     #!/usr/bin/env bash
@@ -215,7 +227,7 @@ secrets-env:
             | select(.value != null)
             | .label + "=" + (.value | @sh)' > "${TMP}"
     chmod 600 "${TMP}"
-    REQUIRED="MACHINE_CA_CRT MACHINE_CA_KEY MACHINE_TOKEN CLUSTER_CA_CRT CLUSTER_CA_KEY CLUSTER_ID CLUSTER_SECRET CLUSTER_TOKEN CLUSTER_AGGREGATORCA_CRT CLUSTER_AGGREGATORCA_KEY CLUSTER_ETCD_CA_CRT CLUSTER_ETCD_CA_KEY CLUSTER_SECRETBOXENCRYPTIONSECRET CLUSTER_SERVICEACCOUNT_KEY"
+    REQUIRED="MACHINE_CA_CRT MACHINE_CA_KEY MACHINE_TOKEN CLUSTER_CA_CRT CLUSTER_CA_KEY CLUSTER_ID CLUSTER_SECRET CLUSTER_TOKEN CLUSTER_AGGREGATORCA_CRT CLUSTER_AGGREGATORCA_KEY CLUSTER_ETCD_CA_CRT CLUSTER_ETCD_CA_KEY CLUSTER_SECRETBOXENCRYPTIONSECRET CLUSTER_SERVICEACCOUNT_KEY NUT_UPSMON_PASSWORD"
     BROKEN=""
     for field in ${REQUIRED}; do
         grep -q "^${field}=" "${TMP}" || BROKEN="${BROKEN} ${field}(missing)"
