@@ -80,7 +80,7 @@ spec:
                 # The mirror is untagged, so Renovate tracks the HEAD digest
                 # of `main` (manager in .renovate/customManagers.json5).
                 # renovate: memini-hermes git-refs
-                MEMINI_PLUGIN_REF=e25a5053f9f713db3768e66eb74034fc1d6952a3
+                MEMINI_PLUGIN_REF=5d6a5b9bae49118e6ded28699cecc958cf43ab7e
                 PLUGIN_DIR=/opt/data/plugins/memini
                 if [ "$(cat "$PLUGIN_DIR/.ref" 2>/dev/null)" != "$MEMINI_PLUGIN_REF" ]; then
                   BASE="https://raw.githubusercontent.com/eleboucher/memini-hermes/$MEMINI_PLUGIN_REF"
