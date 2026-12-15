@@ -83,7 +83,7 @@ resources:
   - ./subq-savant-1.4-free-agnes.yaml
   - ./muse-ember-1.1-free.yaml
   - ./muse-ember-1.1-free-agnes.yaml
-  # Remote embeddings (fallbacks for the local qwen3-embedding-0.6b group)
+  # Remote embeddings (direct-call only; local qwen3-embedding-0.6b is local-only)
   - ./qwen3-embedding-8b.yaml
   - ./qwen3-embedding-8b-agnes.yaml
   - ./text-embedding-3-small.yaml

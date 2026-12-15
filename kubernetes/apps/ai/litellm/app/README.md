@@ -25,14 +25,17 @@ editing one fallback per model group.
 The `fallbacks` key gives non-chat and special groups explicit chains so they
 never land on a chat model or loop:
 
-- `qwen3-embedding-0.6b` (local primary) falls back to the remote OpenCode Go
-  embeddings in order: `qwen3-embedding-8b`, `text-embedding-3-small`,
-  `gemini-embedding-2`. Each remote group and `qwen3-reranker-0.6b` has an
-  empty chain. **Vector dimensions differ** between providers (local 1024 vs
-  remote defaults 1536/4096/3072): only some remote models accept a
-  `dimensions` override (e.g. `text-embedding-3-small`), so callers with a
-  fixed vector width must pass `dimensions` where supported or re-index when
-  the fallback returns a different width.
+- `qwen3-embedding-0.6b` is local-only with an empty chain: fixed-1024
+  consumers (LightRAG pgvector with `EMBEDDING_DIM=1024`, memini) must never
+  receive a remote vector width (remote defaults 1536/4096/3072), and
+  LightRAG v1.5.8 records the embedding model name in its baseline and
+  pgvector table suffix — renaming/aliasing it blocks startup until
+  `lightrag-rebuild-vdb` runs. Remote OpenCode Go embeddings
+  (`qwen3-embedding-8b`, `text-embedding-3-small`, `gemini-embedding-2`) stay
+  directly callable with empty chains; only some remote models accept a
+  `dimensions` override (e.g. `text-embedding-3-small`, not
+  `qwen3-embedding-8b` / `gemini-embedding-2`). `qwen3-reranker-0.6b`
+  also has an empty chain.
 - Decision groups (`jev-1.14`, `gemini-decision-1`, `gpt-6-luna-decision`)
   have empty chains; each model is its own group (Matt/Agnes pair). They are
   served through LiteLLM's `openai` decisions provider with `apiBase:
@@ -40,11 +43,6 @@ never land on a chat model or loop:
   has no `opencode_go` decisions provider; `info.mode: decisions` is required.
   LiteLLM's OpenAI decisions provider supports text/images only (no
   audio/video input).
-- `lightrag-embedding` is LightRAG's dedicated local-only embedding group
-  (`apiBase` local TEI, fixed 1024 dims) with an empty chain: its pgvector
-  column and `EMBEDDING_DIM=1024` would break if it fell back to a remote
-  embedding with a different vector width. `qwen3-embedding-0.6b` keeps the
-  generic remote chain above for other consumers.
 - `lightrag-llm` is LightRAG's dedicated chat group backed by the same
   `deepseek-v4.1-flash` upstream/pricing/limits as `dsv41f` (Matt/Agnes pair,
   empty chain so it never bounces to the generic group with the same keys).

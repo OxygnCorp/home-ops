@@ -7,8 +7,7 @@
 #                    opencode-go/kustomization.yaml). Includes 25 chat groups
 #                    (23 paid + 2 free), 3 remote embedding groups and 3
 #                    decision groups.
-#   - internal/    : 3 in-cluster services (generic embedding, LightRAG
-#                    embedding, reranker)
+#   - internal/    : 2 in-cluster services (embedding, reranker)
 #   - go-auto.yaml : complexity router in front of the opencode-go groups. It
 #                    calls no upstream itself, so it lives outside opencode-go/.
 apiVersion: kustomize.config.k8s.io/v1beta1
