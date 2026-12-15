@@ -37,9 +37,12 @@ spec:
               LLM_BINDING: openai
               LLM_BINDING_HOST: http://litellm.ai.svc.cluster.local:4000/v1
               LLM_MODEL: dsv41f
-              # Indexing (high volume): fast, cheap-cache model, reasoning off.
-              EXTRACT_LLM_MODEL: dsv41f-nothink
-              KEYWORD_LLM_MODEL: dsv41f-nothink
+              # Indexing (high volume) and query both use the base dsv41f alias.
+              # The former dsv41f-nothink alias was removed in the model cleanup,
+              # so indexing now uses the default reasoning mode (more latency /
+              # output-token cost).
+              EXTRACT_LLM_MODEL: dsv41f
+              KEYWORD_LLM_MODEL: dsv41f
               # Query (low volume, quality-critical).
               QUERY_LLM_MODEL: dsv41f
               MAX_ASYNC_LLM: "4"

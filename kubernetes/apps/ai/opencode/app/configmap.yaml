@@ -176,44 +176,6 @@ data:
                 "reasoningField": "reasoning_content"
               }
             },
-            "dsv41f-max": {
-              "capabilities": {
-                "tools": true,
-                "input": [
-                  "text",
-                  "image"
-                ],
-                "output": [
-                  "text"
-                ]
-              },
-              "limit": {
-                "context": 1000000,
-                "output": 384000
-              },
-              "compatibility": {
-                "reasoningField": "reasoning_content"
-              }
-            },
-            "dsv41f-nothink": {
-              "capabilities": {
-                "tools": true,
-                "input": [
-                  "text",
-                  "image"
-                ],
-                "output": [
-                  "text"
-                ]
-              },
-              "limit": {
-                "context": 1000000,
-                "output": 384000
-              },
-              "compatibility": {
-                "reasoningField": "reasoning_content"
-              }
-            },
             "go-auto": {
               "capabilities": {
                 "tools": true,
@@ -247,25 +209,6 @@ data:
               "limit": {
                 "context": 1048576,
                 "output": 1048576
-              },
-              "compatibility": {
-                "reasoningField": "reasoning_content"
-              }
-            },
-            "go-kimi-k2.7-code": {
-              "capabilities": {
-                "tools": true,
-                "input": [
-                  "text",
-                  "image"
-                ],
-                "output": [
-                  "text"
-                ]
-              },
-              "limit": {
-                "context": 262144,
-                "output": 262144
               },
               "compatibility": {
                 "reasoningField": "reasoning_content"
@@ -388,21 +331,6 @@ data:
                 "output": 131072
               }
             },
-            "go-hy4-preview": {
-              "capabilities": {
-                "tools": true,
-                "input": [
-                  "text"
-                ],
-                "output": [
-                  "text"
-                ]
-              },
-              "limit": {
-                "context": 1024000,
-                "output": 64000
-              }
-            },
             "go-minimax-m3": {
               "capabilities": {
                 "tools": true,
@@ -451,7 +379,7 @@ data:
               },
               "limit": {
                 "context": 1000000,
-                "output": 512000
+                "output": 524288
               },
               "compatibility": {
                 "reasoningField": "reasoning_content"
@@ -566,24 +494,6 @@ data:
                 "reasoningField": "reasoning_content"
               }
             },
-            "hy3": {
-              "capabilities": {
-                "tools": true,
-                "input": [
-                  "text"
-                ],
-                "output": [
-                  "text"
-                ]
-              },
-              "limit": {
-                "context": 256000,
-                "output": 128000
-              },
-              "compatibility": {
-                "reasoningField": "reasoning_content"
-              }
-            },
             "hy4": {
               "capabilities": {
                 "tools": true,
@@ -641,7 +551,7 @@ data:
                 "reasoningField": "reasoning_content"
               }
             },
-            "step-5-preview": {
+            "step-5": {
               "capabilities": {
                 "tools": true,
                 "input": [
@@ -655,6 +565,44 @@ data:
               "limit": {
                 "context": 1000000,
                 "output": 65536
+              },
+              "compatibility": {
+                "reasoningField": "reasoning_content"
+              }
+            },
+            "subq-savant-1.4-free": {
+              "capabilities": {
+                "tools": true,
+                "input": [
+                  "text",
+                  "image"
+                ],
+                "output": [
+                  "text"
+                ]
+              },
+              "limit": {
+                "context": 4194304,
+                "output": 4194304
+              },
+              "compatibility": {
+                "reasoningField": "reasoning_content"
+              }
+            },
+            "muse-ember-1.1-free": {
+              "capabilities": {
+                "tools": true,
+                "input": [
+                  "text",
+                  "image"
+                ],
+                "output": [
+                  "text"
+                ]
+              },
+              "limit": {
+                "context": 1048576,
+                "output": 270000
               },
               "compatibility": {
                 "reasoningField": "reasoning_content"

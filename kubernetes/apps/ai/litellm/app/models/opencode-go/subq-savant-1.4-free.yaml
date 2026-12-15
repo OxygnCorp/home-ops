@@ -1,0 +1,25 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: subq-savant-1.4-free
+spec:
+  modelName: subq-savant-1.4-free
+  proxyRef: litellm
+  params:
+    model: openai/subq-savant-1.4-free
+    apiBase: https://opencode.ai/zen/go/v1
+    apiKey: os.environ/OPENCODE_MATT_API_KEY
+    additional:
+      # Free model ($0) — pricing fields kept at zero for tracking.
+      # OpenCode Go free tier (beta, 2026-12-06); no training, region-limited.
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+  info:
+    mode: chat
+    maxInputTokens: 4194304
+    maxOutputTokens: 4194304
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true

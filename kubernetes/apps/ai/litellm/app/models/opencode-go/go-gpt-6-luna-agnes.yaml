@@ -19,7 +19,7 @@ spec:
       cache_creation_input_token_cost: 0.000000125
   info:
     mode: chat
-    maxInputTokens: 1050000
+    maxInputTokens: 922000
     maxOutputTokens: 128000
     supportsFunctionCalling: true
     supportsVision: true

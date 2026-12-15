@@ -1,0 +1,25 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: muse-ember-1.1-free-agnes
+spec:
+  modelName: muse-ember-1.1-free
+  proxyRef: litellm
+  params:
+    model: openai/muse-ember-1.1-free
+    apiBase: https://opencode.ai/zen/go/v1
+    apiKey: os.environ/OPENCODE_AGNES_API_KEY
+    additional:
+      # Free model ($0) — pricing fields kept at zero for tracking.
+      # OpenCode Go free tier (2026-12-09); no training, region-limited, 30-day retention.
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 270000
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: false

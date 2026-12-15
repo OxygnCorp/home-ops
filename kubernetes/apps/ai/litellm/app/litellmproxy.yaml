@@ -228,9 +228,9 @@ spec:
     # paged LiteLLMFallbackChainExhausted.
     default_fallbacks:
       - dsv41f
-    # Embeddings and rerank are not chat and must never fall back to a chat
-    # model: a keyed entry with an empty chain wins over `default_fallbacks`
-    # (router-core `regular_targets` short-circuits on `Some([])`). Keep both.
+    # Embeddings, rerank and decisions are not chat and must never fall back
+    # to a chat model: a keyed entry wins over `default_fallbacks`
+    # (router-core `regular_targets` short-circuits on `Some([])`).
     #
     # `dsv41f` gets the same empty chain because it *is* the net: without the
     # entry the default chain points the group at itself, and LiteLLM has no
@@ -238,10 +238,30 @@ spec:
     # already benched (retrying one the moment its cooldown expires). Its
     # matt/agnes pair is the last line of defence; a cross-group net here would
     # just bounce against `go-glm-5.3`, which already falls back to it.
+    #
+    # Embeddings: local qwen3-embedding-0.6b is primary, remote OpenCode Go
+    # embeddings are fallbacks in order. CAUTION: vector dimensions differ
+    # (local 1024 vs remote defaults 1536/4096/3072); only some remote models
+    # support shortening via `dimensions` (e.g. text-embedding-3-small), so
+    # consumers with a fixed vector width must either pass dimensions when
+    # supported or treat the fallback as re-index-required. Remote groups get
+    # an empty chain so they never inherit default_fallbacks.
+    #
+    # Decisions: each decision model is its own group; empty chains keep them
+    # off the chat fallback net.
     fallbacks:
       - dsv41f: []
-      - qwen3-embedding-0.6b: []
+      - qwen3-embedding-0.6b:
+          - qwen3-embedding-8b
+          - text-embedding-3-small
+          - gemini-embedding-2
+      - qwen3-embedding-8b: []
+      - text-embedding-3-small: []
+      - gemini-embedding-2: []
       - qwen3-reranker-0.6b: []
+      - jev-1.14: []
+      - gemini-decision-1: []
+      - gpt-6-luna-decision: []
   litellmSettings:
     # Semantic MCP tool filter: for /v1/responses and /v1/chat/completions
     # requests carrying MCP tools, narrow the per-request tool list to the

@@ -59,7 +59,7 @@ data:
           max_concurrent_children: 1
         implementer:
           provider: litellm
-          model: go-dsv41f-max
+          model: dsv41f
         reviewer:
           provider: litellm-anthropic
           model: dsv41f

@@ -22,24 +22,45 @@ Chat model groups share one fallback target via
 Add, drop or reorder a line there to follow upstream model churn, instead of
 editing one fallback per model group.
 
-The `fallbacks` key pins three groups to an explicit empty chain: the
-embedding/rerank groups (`qwen3-embedding-0.6b`, `qwen3-reranker-0.6b`), which
-must never land on a chat model, and `dsv41f` itself, which is the net. An
-explicit empty list wins over `default_fallbacks` in the router, so those
-groups end their chain there — and it keeps `dsv41f` from falling back to
-itself (LiteLLM has no loop guard).
+The `fallbacks` key gives non-chat and special groups explicit chains so they
+never land on a chat model or loop:
+
+- `qwen3-embedding-0.6b` (local primary) falls back to the remote OpenCode Go
+  embeddings in order: `qwen3-embedding-8b`, `text-embedding-3-small`,
+  `gemini-embedding-2`. Each remote group and `qwen3-reranker-0.6b` has an
+  empty chain. **Vector dimensions differ** between providers (local 1024 vs
+  remote defaults 1536/4096/3072): only some remote models accept a
+  `dimensions` override (e.g. `text-embedding-3-small`), so callers with a
+  fixed vector width must pass `dimensions` where supported or re-index when
+  the fallback returns a different width.
+- Decision groups (`jev-1.14`, `gemini-decision-1`, `gpt-6-luna-decision`)
+  have empty chains; each model is its own group (Matt/Agnes pair). They are
+  served through LiteLLM's `openai` decisions provider with `apiBase:
+  https://opencode.ai/inference/go/openai/v1` because pinned LiteLLM 1.110.4
+  has no `opencode_go` decisions provider; `info.mode: decisions` is required.
+  LiteLLM's OpenAI decisions provider supports text/images only (no
+  audio/video input).
+- `dsv41f` has an empty chain because it is the net: an explicit empty list
+  wins over `default_fallbacks`, keeping it from falling back to itself
+  (LiteLLM has no loop guard).
 
 Failover is not free: `dsv41f` bills $0.15/M input and $0.6/M output
 ($0.003/M cached input), doubled on weekdays 01:00–04:00 and 06:00–10:00 UTC
-(peak hours). A request that used to land on a $0 model now bills at those
-rates.
+(peak hours). A request that lands on `dsv41f` from another group bills at
+those rates.
 
-OpenCode Go retired `hy4-flash-free` (400 "isn't included in OpenCode Go") and
-deprecated `beam-free` in favour of `beam-contributor` (400 "deprecated").
-Keeping either in the chain turned every failover into an exhausted chain and
-paged `LiteLLMFallbackChainExhausted`. If a free net is wanted again, add
-`beam-contributor` as a LiteLLMModel first — it is free but text-only, so do
-not put it in front of vision traffic.
+OpenCode Go retired the free `hy4-flash-free` (400 "isn't included in OpenCode
+Go"; distinct from the newer paid `hy4-flash`) and deprecated `beam-free` in
+favour of `beam-contributor` (400 "deprecated"). Keeping either in the chain
+turned every failover into an exhausted chain and paged
+`LiteLLMFallbackChainExhausted`. Free training-false models kept in the
+catalog are added as opt-in groups, not fallback targets:
+`subq-savant-1.4-free` (beta, region-limited, requests retained/reviewed for
+misuse) and `muse-ember-1.1-free` (region-limited, 30-day retention).
+`beam-contributor` and `iceman-contributor-free` are deliberately excluded
+because the catalog marks `training: true` for them. Newly listed paid models
+(`hy4-flash`, `glm-5.4`, `minimax-m4`, Muse Spark contributors) are not added
+by this cleanup.
 
 ## Admin UI SSO (Kanidm)
 
