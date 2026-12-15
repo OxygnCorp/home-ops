@@ -1,0 +1,20 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: gemini-embedding-2-agnes
+spec:
+  modelName: gemini-embedding-2
+  proxyRef: litellm
+  params:
+    model: openai/gemini-embedding-2
+    apiBase: https://opencode.ai/inference/go/openai/v1
+    apiKey: os.environ/OPENCODE_AGNES_API_KEY
+    additional:
+      # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
+      # purposes, no max_budget set (would block requests).
+      input_cost_per_token: 0.0000002
+      output_cost_per_token: 0
+  info:
+    mode: embed
+    maxInputTokens: 8192

@@ -1,0 +1,20 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: qwen3-embedding-8b
+spec:
+  modelName: qwen3-embedding-8b
+  proxyRef: litellm
+  params:
+    model: openai/qwen3-embedding-8b
+    apiBase: https://opencode.ai/inference/go/openai/v1
+    apiKey: os.environ/OPENCODE_MATT_API_KEY
+    additional:
+      # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
+      # purposes, no max_budget set (would block requests).
+      input_cost_per_token: 0.00000001
+      output_cost_per_token: 0
+  info:
+    mode: embed
+    maxInputTokens: 32768

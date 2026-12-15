@@ -18,7 +18,7 @@ spec:
       cache_read_input_token_cost: 0.000000042
   info:
     mode: chat
-    maxInputTokens: 1048576
+    maxInputTokens: 983040
     maxOutputTokens: 65536
     supportsFunctionCalling: true
     supportsVision: true

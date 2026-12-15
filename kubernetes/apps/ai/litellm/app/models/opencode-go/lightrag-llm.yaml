@@ -2,19 +2,19 @@
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: dsv41f-nothink
+  name: lightrag-llm
 spec:
-  modelName: dsv41f-nothink
+  # Dedicated LightRAG LLM group (same upstream, pricing and limits as dsv41f).
+  # LightRAG uses role-specific reasoning_effort overrides on this single group:
+  # none for extraction/keyword (thinking off) and high for query. Kept separate
+  # from dsv41f so LightRAG tuning never leaks to other consumers.
+  modelName: lightrag-llm
   proxyRef: litellm
   params:
     model: openai/deepseek-v4.1-flash
     apiBase: https://opencode.ai/zen/go/v1
     apiKey: os.environ/OPENCODE_MATT_API_KEY
-    # Same upstream as dsv41f, with reasoning disabled: LightRAG's indexing
-    # guidance says to avoid reasoning models during extraction. OpenCode Go
-    # honours reasoning_effort (none disables reasoning), same as dsv41f-max/max.
     additional:
-      reasoning_effort: none
       # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
       # purposes, no max_budget set (would block requests)
       # Base rates; peak hours (weekdays 01:00-04:00 and 06:00-10:00 UTC) bill x2

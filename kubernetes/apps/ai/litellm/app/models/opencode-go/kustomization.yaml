@@ -1,7 +1,9 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
-# Upstream provider: opencode.ai/zen/go/v1 (OpenCode Go).
-# Two subscriptions back the same pool, split across file pairs.
+# Upstream provider: OpenCode Go (two subscriptions back the same pool).
+# Chat models use the historical alias https://opencode.ai/zen/go/v1 (the
+# documented OpenAI-compatible base is https://opencode.ai/inference/go/openai/v1);
+# embeddings and decisions use the documented /inference/go/openai/v1 base.
 #
 # Shared pool / failover
 # ----------------------
@@ -30,10 +32,9 @@ kind: Kustomization
 resources:
   - ./dsv41f.yaml
   - ./dsv41f-agnes.yaml
-  - ./dsv41f-max.yaml
-  - ./dsv41f-max-agnes.yaml
-  - ./dsv41f-nothink.yaml
-  - ./dsv41f-nothink-agnes.yaml
+  # Dedicated LightRAG LLM group (same upstream as dsv41f)
+  - ./lightrag-llm.yaml
+  - ./lightrag-llm-agnes.yaml
   - ./go-claude-haiku-5-5.yaml
   - ./go-claude-haiku-5-5-agnes.yaml
   - ./go-glm-5.3.yaml
@@ -44,10 +45,6 @@ resources:
   - ./go-grok-4.7-agnes.yaml
   - ./go-glm-5.3-flash.yaml
   - ./go-glm-5.3-flash-agnes.yaml
-  - ./go-hy4-preview.yaml
-  - ./go-hy4-preview-agnes.yaml
-  - ./go-kimi-k2.7-code.yaml
-  - ./go-kimi-k2.7-code-agnes.yaml
   - ./go-kimi-k3.yaml
   - ./go-kimi-k3-agnes.yaml
   - ./go-kimi-k3.1-pro.yaml
@@ -73,13 +70,30 @@ resources:
   - ./gemini-4-argon-agnes.yaml
   - ./gpt-5.6-luna.yaml
   - ./gpt-5.6-luna-agnes.yaml
-  - ./hy3.yaml
-  - ./hy3-agnes.yaml
   - ./hy4.yaml
   - ./hy4-agnes.yaml
   - ./longcat-2.5.yaml
   - ./longcat-2.5-agnes.yaml
   - ./qwen4-max.yaml
   - ./qwen4-max-agnes.yaml
-  - ./step-5-preview.yaml
-  - ./step-5-preview-agnes.yaml
+  - ./step-5.yaml
+  - ./step-5-agnes.yaml
+  # Free tier (no training; both region-limited)
+  - ./subq-savant-1.4-free.yaml
+  - ./subq-savant-1.4-free-agnes.yaml
+  - ./muse-ember-1.1-free.yaml
+  - ./muse-ember-1.1-free-agnes.yaml
+  # Remote embeddings (fallbacks for the local qwen3-embedding-0.6b group)
+  - ./qwen3-embedding-8b.yaml
+  - ./qwen3-embedding-8b-agnes.yaml
+  - ./text-embedding-3-small.yaml
+  - ./text-embedding-3-small-agnes.yaml
+  - ./gemini-embedding-2.yaml
+  - ./gemini-embedding-2-agnes.yaml
+  # Decision models (OpenAI Decisions endpoint)
+  - ./jev-1.14.yaml
+  - ./jev-1.14-agnes.yaml
+  - ./gemini-decision-1.yaml
+  - ./gemini-decision-1-agnes.yaml
+  - ./gpt-6-luna-decision.yaml
+  - ./gpt-6-luna-decision-agnes.yaml

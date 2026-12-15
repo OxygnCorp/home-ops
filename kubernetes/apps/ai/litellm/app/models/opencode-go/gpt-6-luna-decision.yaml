@@ -1,0 +1,27 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: gpt-6-luna-decision
+spec:
+  modelName: gpt-6-luna-decision
+  proxyRef: litellm
+  params:
+    model: openai/gpt-6-luna-decision
+    # OpenCode Go serves the OpenAI Decisions format on this base; LiteLLM's
+    # OpenAI decisions provider appends /v1/decisions (stripping the /v1 first).
+    apiBase: https://opencode.ai/inference/go/openai/v1
+    apiKey: os.environ/OPENCODE_MATT_API_KEY
+    additional:
+      # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
+      # purposes, no max_budget set (would block requests).
+      # Decision input text/images; <=272K rates shown (>272K: 0.20/M input, 0.02 cache read, 0.25 cache write).
+      input_cost_per_token: 0.0000001
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0.00000001
+      cache_creation_input_token_cost: 0.000000125
+  info:
+    mode: decisions
+    maxInputTokens: 922000
+    supportsVision: true
+    supportsPromptCaching: true

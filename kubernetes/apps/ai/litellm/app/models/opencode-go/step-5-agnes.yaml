@@ -2,24 +2,24 @@
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: go-hy4-preview
+  name: step-5-agnes
 spec:
-  modelName: go-hy4-preview
+  modelName: step-5
   proxyRef: litellm
   params:
-    model: openai/hy4-preview
+    model: openai/step-5
     apiBase: https://opencode.ai/zen/go/v1
-    apiKey: os.environ/OPENCODE_MATT_API_KEY
+    apiKey: os.environ/OPENCODE_AGNES_API_KEY
     additional:
       # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
       # purposes, no max_budget set (would block requests)
-      input_cost_per_token: 0.000000834
-      output_cost_per_token: 0.000002501
-      cache_read_input_token_cost: 0.000000042
+      input_cost_per_token: 0.000001
+      output_cost_per_token: 0.0000027
+      cache_read_input_token_cost: 0.0000001
   info:
     mode: chat
-    maxInputTokens: 1024000
-    maxOutputTokens: 64000
+    maxInputTokens: 1000000
+    maxOutputTokens: 65536
     supportsFunctionCalling: true
-    supportsVision: false
+    supportsVision: true
     supportsPromptCaching: true
