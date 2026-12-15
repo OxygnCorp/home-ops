@@ -249,6 +249,12 @@ spec:
     #
     # Decisions: each decision model is its own group; empty chains keep them
     # off the chat fallback net.
+    #
+    # LightRAG dedicated groups: `lightrag-embedding` is local-only (fixed 1024
+    # vector width for its pgvector storage; never fall back to a remote model
+    # with different dimensions). `lightrag-llm` is a dedicated dsv41f pair
+    # whose Matt/Agnes failover is internal; empty chain avoids bouncing to the
+    # generic dsv41f group with the same keys.
     fallbacks:
       - dsv41f: []
       - qwen3-embedding-0.6b:
@@ -258,6 +264,8 @@ spec:
       - qwen3-embedding-8b: []
       - text-embedding-3-small: []
       - gemini-embedding-2: []
+      - lightrag-embedding: []
+      - lightrag-llm: []
       - qwen3-reranker-0.6b: []
       - jev-1.14: []
       - gemini-decision-1: []

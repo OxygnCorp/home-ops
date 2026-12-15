@@ -36,15 +36,21 @@ spec:
               # LLM via litellm (OpenAI-compatible gateway)
               LLM_BINDING: openai
               LLM_BINDING_HOST: http://litellm.ai.svc.cluster.local:4000/v1
-              LLM_MODEL: dsv41f
-              # Indexing (high volume) and query both use the base dsv41f alias.
-              # The former dsv41f-nothink alias was removed in the model cleanup,
-              # so indexing now uses the default reasoning mode (more latency /
-              # output-token cost).
-              EXTRACT_LLM_MODEL: dsv41f
-              KEYWORD_LLM_MODEL: dsv41f
-              # Query (low volume, quality-critical).
-              QUERY_LLM_MODEL: dsv41f
+              LLM_MODEL: lightrag-llm
+              # Dedicated LightRAG group (Matt/Agnes pair on the dsv41f upstream).
+              # Role-specific reasoning keeps thinking disabled for high-volume
+              # indexing (EXTRACT/KEYWORD) and enabled for quality-critical query.
+              # Base default mirrors EXTRACT so unspecified roles do not think.
+              # OpenCode Go accepts reasoning_effort=none on this upstream even
+              # though the catalog only advertises low/high/max (verified: zero
+              # reasoning tokens, empty reasoning field).
+              EXTRACT_LLM_MODEL: lightrag-llm
+              KEYWORD_LLM_MODEL: lightrag-llm
+              QUERY_LLM_MODEL: lightrag-llm
+              OPENAI_LLM_REASONING_EFFORT: "none"
+              EXTRACT_OPENAI_LLM_REASONING_EFFORT: "none"
+              KEYWORD_OPENAI_LLM_REASONING_EFFORT: "none"
+              QUERY_OPENAI_LLM_REASONING_EFFORT: "high"
               MAX_ASYNC_LLM: "4"
               LLM_TIMEOUT: "480"
               ENTITY_EXTRACTION_USE_JSON: "true"
@@ -102,10 +108,12 @@ spec:
                   secretKeyRef:
                     name: lightrag-app
                     key: dbname
-              # Embeddings via litellm → qwen3-embedding-0.6b model group (OpenAI-compatible, GPU shared with memini)
+              # Embeddings via litellm → dedicated local-only lightrag-embedding
+              # group (same TEI backend as qwen3-embedding-0.6b; fixed 1024 dims,
+              # no remote fallback with different vector widths).
               EMBEDDING_BINDING: openai
               EMBEDDING_BINDING_HOST: http://litellm.ai:4000
-              EMBEDDING_MODEL: qwen3-embedding-0.6b
+              EMBEDDING_MODEL: lightrag-embedding
               EMBEDDING_DIM: "1024"
               # qwen3 expects asymmetric prefixes (instruct on query, none on doc);
               # EMBEDDING_DOCUMENT_PREFIX=NO_PREFIX is LightRag's sentinel for "no doc prefix".

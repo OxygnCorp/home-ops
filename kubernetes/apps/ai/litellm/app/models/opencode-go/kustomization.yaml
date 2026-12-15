@@ -32,6 +32,9 @@ kind: Kustomization
 resources:
   - ./dsv41f.yaml
   - ./dsv41f-agnes.yaml
+  # Dedicated LightRAG LLM group (same upstream as dsv41f)
+  - ./lightrag-llm.yaml
+  - ./lightrag-llm-agnes.yaml
   - ./go-claude-haiku-5-5.yaml
   - ./go-claude-haiku-5-5-agnes.yaml
   - ./go-glm-5.3.yaml

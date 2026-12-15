@@ -1,0 +1,30 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: lightrag-llm
+spec:
+  # Dedicated LightRAG LLM group (same upstream, pricing and limits as dsv41f).
+  # LightRAG uses role-specific reasoning_effort overrides on this single group:
+  # none for extraction/keyword (thinking off) and high for query. Kept separate
+  # from dsv41f so LightRAG tuning never leaks to other consumers.
+  modelName: lightrag-llm
+  proxyRef: litellm
+  params:
+    model: openai/deepseek-v4.1-flash
+    apiBase: https://opencode.ai/zen/go/v1
+    apiKey: os.environ/OPENCODE_MATT_API_KEY
+    additional:
+      # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
+      # purposes, no max_budget set (would block requests)
+      # Base rates; peak hours (weekdays 01:00-04:00 and 06:00-10:00 UTC) bill x2
+      input_cost_per_token: 0.00000015
+      output_cost_per_token: 0.0000006
+      cache_read_input_token_cost: 0.000000003
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 384000
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true

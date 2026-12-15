@@ -40,6 +40,21 @@ never land on a chat model or loop:
   has no `opencode_go` decisions provider; `info.mode: decisions` is required.
   LiteLLM's OpenAI decisions provider supports text/images only (no
   audio/video input).
+- `lightrag-embedding` is LightRAG's dedicated local-only embedding group
+  (`apiBase` local TEI, fixed 1024 dims) with an empty chain: its pgvector
+  column and `EMBEDDING_DIM=1024` would break if it fell back to a remote
+  embedding with a different vector width. `qwen3-embedding-0.6b` keeps the
+  generic remote chain above for other consumers.
+- `lightrag-llm` is LightRAG's dedicated chat group backed by the same
+  `deepseek-v4.1-flash` upstream/pricing/limits as `dsv41f` (Matt/Agnes pair,
+  empty chain so it never bounces to the generic group with the same keys).
+  LightRAG applies role-specific reasoning on that one group:
+  `OPENAI_LLM_REASONING_EFFORT` = `none` (base default aligned with EXTRACT),
+  `EXTRACT_OPENAI_LLM_REASONING_EFFORT` / `KEYWORD_OPENAI_LLM_REASONING_EFFORT`
+  = `none` (thinking off for indexing) and `QUERY_OPENAI_LLM_REASONING_EFFORT`
+  = `high` (thinking on for query). `dsv41f` does not advertise `none` in the
+  catalog (only low/high/max), but OpenCode Go accepts `reasoning_effort: none`
+  on this upstream (verified live with zero reasoning tokens).
 - `dsv41f` has an empty chain because it is the net: an explicit empty list
   wins over `default_fallbacks`, keeping it from falling back to itself
   (LiteLLM has no loop guard).

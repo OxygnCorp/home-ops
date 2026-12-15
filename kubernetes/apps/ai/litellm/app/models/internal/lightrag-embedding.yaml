@@ -1,0 +1,20 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: lightrag-embedding
+spec:
+  # Dedicated local-only embedding group for LightRAG. LightRAG pins
+  # EMBEDDING_DIM=1024 (pgvector column width), so it must not inherit the
+  # remote fallback chain of the generic qwen3-embedding-0.6b group: remote
+  # providers return different vector dimensions. Same local TEI backend and
+  # asymmetric qwen3 prefixes as qwen3-embedding-0.6b.
+  modelName: lightrag-embedding
+  proxyRef: litellm
+  params:
+    model: openai/qwen3-embedding-0.6b
+    apiBase: http://qwen3-embedding-0-6b.ai.svc.cluster.local:8080/v1
+    apiKey: sk-llmkube-noauth
+  info:
+    mode: embed
+    maxInputTokens: 2048

@@ -1,13 +1,14 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
 # Grouped by upstream provider:
-#   - opencode-go/ : 30 OpenCode Go model groups x 2 subscriptions (60 CRs
-#                    sharing 30 modelNames, so litellm load-balances and
+#   - opencode-go/ : 31 OpenCode Go model groups x 2 subscriptions (62 CRs
+#                    sharing 31 modelNames, so litellm load-balances and
 #                    fails over between the two keys — see
-#                    opencode-go/kustomization.yaml). Includes 24 chat groups
-#                    (22 paid + 2 free), 3 remote embedding groups and 3
+#                    opencode-go/kustomization.yaml). Includes 25 chat groups
+#                    (23 paid + 2 free), 3 remote embedding groups and 3
 #                    decision groups.
-#   - internal/    : 2 in-cluster services (embedding + reranker)
+#   - internal/    : 3 in-cluster services (generic embedding, LightRAG
+#                    embedding, reranker)
 #   - go-auto.yaml : complexity router in front of the opencode-go groups. It
 #                    calls no upstream itself, so it lives outside opencode-go/.
 apiVersion: kustomize.config.k8s.io/v1beta1
