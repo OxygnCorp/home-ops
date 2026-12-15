@@ -21,7 +21,16 @@ spec:
             env:
               MEMINI_BACKEND: sqlite
               MEMINI_DEFAULT_NAMESPACE: default
-              MEMINI_EMBED_BASE_URL: http://litellm.ai:4000/v1
+              # https, not the in-cluster Service: memini's OpenAI client
+              # refuses authenticated requests over plain HTTP ("authenticated
+              # requests require HTTPS") since the 2025-12-15 rollout, which
+              # broke every embed call and dropped recall to keyword-only.
+              # litellm.oxygn.dev resolves in-cluster to envoy-internal
+              # (10.10.98.251), terminates TLS with the *.oxygn.dev cert and
+              # routes /v1 to the litellm Service — verified end-to-end for
+              # embeddings (1024 dims), rerank and chat. Never put the API key
+              # back on cleartext HTTP.
+              MEMINI_EMBED_BASE_URL: https://litellm.oxygn.dev/v1
               MEMINI_EMBED_MODEL: qwen3-embedding-0.6b
               MEMINI_EMBED_DIMS: "1024"
               MEMINI_EMBED_QUERY_PREFIX: "Instruct: Given a user message, retrieve relevant past memories\nQuery: "
@@ -42,7 +51,7 @@ spec:
               # (see the sibling InferenceService) — 2048/1024 is what fits.
               MEMINI_EMBED_MAX_ITEM_CHARS: "1500"
               MEMINI_RECALL_EMBED_TIMEOUT: 60s
-              MEMINI_RERANK: http://litellm.ai:4000
+              MEMINI_RERANK: https://litellm.oxygn.dev
               MEMINI_RERANK_MODEL: qwen3-reranker-0.6b
               MEMINI_RERANK_MAX_CONCURRENCY: "1"
               MEMINI_RERANK_TIMEOUT: 30s
@@ -58,7 +67,7 @@ spec:
               # calibrated for the hint action) — 0.80 collapsed legitimately distinct facts
               MEMINI_WRITE_DEDUP_SCORE: "0.90"
               MEMINI_WRITE_DEDUP_ACTION: coalesce
-              MEMINI_LLM_BASE_URL: http://litellm.ai:4000/v1
+              MEMINI_LLM_BASE_URL: https://litellm.oxygn.dev/v1
               MEMINI_LLM_MODEL: dsv41f
               # dsv41f is DeepSeek-class: keep reasoning from eating the 4096 default token
               # budget so distiller JSON answers never truncate (which silently drops calls)
