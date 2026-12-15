@@ -113,8 +113,8 @@ spec:
           name: litellm-app
     # Agent tracing store (Lens). `optional: true` : si l'item 1Password `lens`
     # n'est pas encore créé, le gateway démarre quand même (tracing désactivé
-    # avec un log). Le podAnnotations reloader relance le pod dès que
-    # `lens-connection` apparaît ou change, donc pas besoin d'intervention.
+    # avec un log). Le CronJob `litellm-secret-sync` remplace les pods dès que
+    # `lens-connection` apparaît ou change (≤ 15 min, sans intervention).
     - name: LITELLM_LENS_URL
       value: http://lens.ai.svc.cluster.local:4318
     - name: LITELLM_LENS_PUBLIC_URL
@@ -152,8 +152,12 @@ spec:
       memory: 1792Mi
     limits:
       memory: 4Gi
-  podAnnotations:
-    reloader.stakater.com/auto: "true"
+  # Pas d'annotation reloader ici : `litellm-operator` (propriétaire de ce
+  # Deployment) ré-applique le pod-template en continu et annule le patch de
+  # reloader ~1 s plus tard — le ReplicaSet créé par le patch reste à 0/0 et
+  # aucun pod n'est remplacé (incidents de rotation 1Password des 09/12 et
+  # 10/12). Le remplacement des pods après une rotation est assuré par le
+  # CronJob `litellm-secret-sync` (kubernetes/apps/ai/litellm-secret-sync).
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 1000
