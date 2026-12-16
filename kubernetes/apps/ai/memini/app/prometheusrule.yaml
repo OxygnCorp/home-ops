@@ -76,8 +76,10 @@ spec:
           labels:
             severity: warning
         - alert: MeminiConsolidateErrors
+          # Each failed consolidation job records up to 5 error attempts; require at
+          # least two jobs' worth so one retrying job doesn't trip the alert alone.
           expr: |-
-            sum(increase(memini_consolidate_results_total{result="error"}[1h])) > 3
+            sum(increase(memini_consolidate_results_total{result="error"}[1h])) >= 10
           for: 30m
           annotations:
             summary: >-
