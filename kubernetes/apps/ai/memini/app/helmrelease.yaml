@@ -69,9 +69,11 @@ spec:
               MEMINI_WRITE_DEDUP_ACTION: coalesce
               MEMINI_LLM_BASE_URL: https://litellm.oxygn.dev/v1
               MEMINI_LLM_MODEL: dsv41f
-              # dsv41f is DeepSeek-class: keep reasoning from eating the 4096 default token
-              # budget so distiller JSON answers never truncate (which silently drops calls)
-              MEMINI_LLM_EXTRA_BODY: '{"thinking":{"type":"disabled"}}'
+              # dsv41f is DeepSeek-class: OpenCode Go ignores DeepSeek's `thinking` dialect,
+              # so disable hidden reasoning with the `reasoning_effort` field it honors.
+              # Otherwise reasoning eats the 4096 default token budget and distiller /
+              # consolidation JSON answers truncate (dropping the call).
+              MEMINI_LLM_EXTRA_BODY: '{"reasoning_effort":"none"}'
               MEMINI_LLM_API_KEY:
                 valueFrom:
                   secretKeyRef:
