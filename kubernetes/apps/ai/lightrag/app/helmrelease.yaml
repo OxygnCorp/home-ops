@@ -108,12 +108,14 @@ spec:
                   secretKeyRef:
                     name: lightrag-app
                     key: dbname
-              # Embeddings via litellm → dedicated local-only lightrag-embedding
-              # group (same TEI backend as qwen3-embedding-0.6b; fixed 1024 dims,
-              # no remote fallback with different vector widths).
+              # Embeddings via litellm → local-only qwen3-embedding-0.6b group
+              # (fixed 1024 dims, empty fallback chain in litellmproxy.yaml).
+              # LightRAG v1.5.8 records this model name in its embedding baseline
+              # and pgvector table suffix: do NOT rename it without running
+              # lightrag-rebuild-vdb (renaming blocks startup).
               EMBEDDING_BINDING: openai
               EMBEDDING_BINDING_HOST: http://litellm.ai:4000
-              EMBEDDING_MODEL: lightrag-embedding
+              EMBEDDING_MODEL: qwen3-embedding-0.6b
               EMBEDDING_DIM: "1024"
               # qwen3 expects asymmetric prefixes (instruct on query, none on doc);
               # EMBEDDING_DOCUMENT_PREFIX=NO_PREFIX is LightRag's sentinel for "no doc prefix".
