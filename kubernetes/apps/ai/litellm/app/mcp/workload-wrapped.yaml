@@ -306,7 +306,7 @@ spec:
     name: toolhive-github
     key: token
   workload:
-    image: ghcr.io/github/github-mcp-server@sha256:110ce018ce2a559b3d552673e675806ad9c2abbc1749360d41289ea415c67926
+    image: ghcr.io/github/github-mcp-server@sha256:4c280d973ac6002f0783513967098a3eea00696f99c2021b0c780a8636bc6c42
     port: 8040
     args:
       - http
@@ -354,7 +354,7 @@ spec:
     name: toolhive-github
     key: token
   workload:
-    image: ghcr.io/github/github-mcp-server@sha256:110ce018ce2a559b3d552673e675806ad9c2abbc1749360d41289ea415c67926
+    image: ghcr.io/github/github-mcp-server@sha256:4c280d973ac6002f0783513967098a3eea00696f99c2021b0c780a8636bc6c42
     port: 8040
     args:
       - http
