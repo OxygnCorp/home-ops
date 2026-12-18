@@ -54,7 +54,7 @@ gum = "2.0.2"
 "aqua:cilium/hubble" = "1.20.5"
 
 # Security
-"aqua:kubescape/kubescape" = "4.0.21"
+"aqua:kubescape/kubescape" = "4.0.23"
 
 # Linters
 "pipx:yamllint" = "1.38.0"
