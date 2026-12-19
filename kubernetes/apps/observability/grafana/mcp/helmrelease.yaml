@@ -20,7 +20,7 @@ spec:
               # upstream image (Docker catalog's mcp/grafana lacks --allowed-hosts);
               # pinned by digest per image policy, tags: 1.5.1 = stable release
               repository: docker.io/grafana/mcp-grafana
-              tag: 2.9.0@sha256:7ea868cd604150408e6d3b93861aad32fbc52276c426941d57d814c51754f2e2
+              tag: 2.10.0@sha256:9386f8f1779b6bdbe25e50b54754348bbea39f1e37894f4e1601c18e2cef983d
             args:
               - "-transport"
               - "sse"
