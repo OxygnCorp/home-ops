@@ -24,7 +24,7 @@ metadata:
 spec:
   modelRef: qwen3-embedding-0.6b
   runtime: llamacpp
-  image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:eed582b577bdc5139b76059b1a10679c88898b714920d308740881e72c28b85d
+  image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:b0d6325a67adb906839e0e3ef9c4127fb4693f1708508cf9775907478a25498e
   runtimeClassName: nvidia
   replicas: 1
   nodeSelector:
