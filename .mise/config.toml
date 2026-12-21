@@ -25,7 +25,7 @@ gum = "2.0.2"
 "gh" = "2.108.0"
 
 # 1Password
-"vals" = "0.53.0"
+"vals" = "0.54.0"
 "op" = "2.41.1"
 
 # Flux Stuff
