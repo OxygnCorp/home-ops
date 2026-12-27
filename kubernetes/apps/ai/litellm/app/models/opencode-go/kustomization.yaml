@@ -80,7 +80,7 @@ resources:
   - ./step-5-agnes.yaml
   # Added 2026-12-27 from the OpenCode Go catalog. The free tier
   # (subq-savant-1.4-free, muse-ember-1.1-free) was dropped upstream
-  # (IDs 400) and is removed — see litellm/app/README.md.
+  # (requests to those IDs now 400) and is removed — see litellm/app/README.md.
   - ./hy4-flash.yaml
   - ./hy4-flash-agnes.yaml
   - ./glm-5.4.yaml
