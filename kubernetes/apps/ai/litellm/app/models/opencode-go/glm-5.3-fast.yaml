@@ -1,0 +1,26 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: glm-5.3-fast
+spec:
+  modelName: glm-5.3-fast
+  proxyRef: litellm
+  params:
+    model: openai/glm-5.3-fast
+    apiBase: https://opencode.ai/zen/go/v1
+    apiKey: os.environ/OPENCODE_MATT_API_KEY
+    additional:
+      # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
+      # purposes, no max_budget set (would block requests)
+      # Text-only fast tier (2x glm-5.3 pricing).
+      input_cost_per_token: 0.0000028
+      output_cost_per_token: 0.0000088
+      cache_read_input_token_cost: 0.00000052
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: false
+    supportsPromptCaching: true

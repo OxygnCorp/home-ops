@@ -1,0 +1,26 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: kimi-k3.1-pro-fast-agnes
+spec:
+  modelName: kimi-k3.1-pro-fast
+  proxyRef: litellm
+  params:
+    model: openai/kimi-k3.1-pro-fast
+    apiBase: https://opencode.ai/zen/go/v1
+    apiKey: os.environ/OPENCODE_AGNES_API_KEY
+    additional:
+      # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
+      # purposes, no max_budget set (would block requests)
+      input_cost_per_token: 0.000004
+      output_cost_per_token: 0.00002
+      cache_read_input_token_cost: 0.0000004
+      cache_creation_input_token_cost: 0.000004
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 1048576
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true

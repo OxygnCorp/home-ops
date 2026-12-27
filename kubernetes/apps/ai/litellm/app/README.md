@@ -36,7 +36,8 @@ never land on a chat model or loop:
   `dimensions` override (e.g. `text-embedding-3-small`, not
   `qwen3-embedding-8b` / `gemini-embedding-2`). `qwen3-reranker-0.6b`
   also has an empty chain.
-- Decision groups (`jev-1.14`, `gemini-decision-1`, `gpt-6-luna-decision`)
+- Decision groups (`jev-1.14`, `gemini-decision-1`, `gpt-6-luna-decision`,
+  `jev-1.16`, `gemini-decision-2`)
   have empty chains; each model is its own group (Matt/Agnes pair). They are
   served through LiteLLM's `openai` decisions provider with `apiBase:
   https://opencode.ai/inference/go/openai/v1` because pinned LiteLLM 1.110.4
@@ -66,14 +67,23 @@ OpenCode Go retired the free `hy4-flash-free` (400 "isn't included in OpenCode
 Go"; distinct from the newer paid `hy4-flash`) and deprecated `beam-free` in
 favour of `beam-contributor` (400 "deprecated"). Keeping either in the chain
 turned every failover into an exhausted chain and paged
-`LiteLLMFallbackChainExhausted`. Free training-false models kept in the
-catalog are added as opt-in groups, not fallback targets:
-`subq-savant-1.4-free` (beta, region-limited, requests retained/reviewed for
-misuse) and `muse-ember-1.1-free` (region-limited, 30-day retention).
-`beam-contributor` and `iceman-contributor-free` are deliberately excluded
-because the catalog marks `training: true` for them. Newly listed paid models
-(`hy4-flash`, `glm-5.4`, `minimax-m4`, Muse Spark contributors) are not added
-by this cleanup.
+`LiteLLMFallbackChainExhausted`. The last two free groups,
+`subq-savant-1.4-free` and `muse-ember-1.1-free`, met the same fate: the IDs
+were dropped from the catalog, so every request 400'd upstream and was
+silently served by the `dsv41f` fallback net at paid rates — removed
+2026-12-27. `beam-contributor` and `iceman-contributor-free` are still
+deliberately excluded because the catalog marks `training: true` for them.
+
+The 2026-12-27 catalog sync adds every paid model released since the last
+sync: chat groups `hy4-flash`, `glm-5.4`, `glm-5.3-fast`, `minimax-m4`,
+`deepseek-v4.1-flash-fast`, `muse-ember-1.1`, `kimi-k3.1-pro-fast`,
+`kimi-k3.2-flash`, `subq-savant-1.4`, `subq-savant-1.5`, and decision groups
+`jev-1.16`, `gemini-decision-2`. `muse-ember-1.1`, `subq-savant-1.4` and
+`subq-savant-1.5` are Responses-API-only upstream (`recommended_api:
+responses`): their groups pin `info.mode: responses` with apiBase
+`https://opencode.ai/inference/go/openai/v1`, and the pinned LiteLLM 1.110.4
+bridges `/v1/chat/completions` calls to the upstream `/v1/responses`
+endpoint, so chat clients work unchanged.
 
 ## Admin UI SSO (Kanidm)
 

@@ -1,0 +1,25 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: hy4-flash
+spec:
+  modelName: hy4-flash
+  proxyRef: litellm
+  params:
+    model: openai/hy4-flash
+    apiBase: https://opencode.ai/zen/go/v1
+    apiKey: os.environ/OPENCODE_MATT_API_KEY
+    additional:
+      # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
+      # purposes, no max_budget set (would block requests)
+      input_cost_per_token: 0.00000007
+      output_cost_per_token: 0.000000281
+      cache_read_input_token_cost: 0.000000003
+  info:
+    mode: chat
+    maxInputTokens: 983040
+    maxOutputTokens: 65536
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
