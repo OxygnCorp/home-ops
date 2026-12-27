@@ -570,7 +570,7 @@ data:
                 "reasoningField": "reasoning_content"
               }
             },
-            "subq-savant-1.4-free": {
+            "hy4-flash": {
               "capabilities": {
                 "tools": true,
                 "input": [
@@ -582,14 +582,71 @@ data:
                 ]
               },
               "limit": {
-                "context": 4194304,
-                "output": 4194304
+                "context": 1048576,
+                "output": 65536
               },
               "compatibility": {
                 "reasoningField": "reasoning_content"
               }
             },
-            "muse-ember-1.1-free": {
+            "glm-5.4": {
+              "capabilities": {
+                "tools": true,
+                "input": [
+                  "text",
+                  "image"
+                ],
+                "output": [
+                  "text"
+                ]
+              },
+              "limit": {
+                "context": 1000000,
+                "output": 131072
+              },
+              "compatibility": {
+                "reasoningField": "reasoning_content"
+              }
+            },
+            "minimax-m4": {
+              "capabilities": {
+                "tools": true,
+                "input": [
+                  "text",
+                  "image"
+                ],
+                "output": [
+                  "text"
+                ]
+              },
+              "limit": {
+                "context": 1000000,
+                "output": 262144
+              },
+              "compatibility": {
+                "reasoningField": "reasoning_content"
+              }
+            },
+            "deepseek-v4.1-flash-fast": {
+              "capabilities": {
+                "tools": true,
+                "input": [
+                  "text",
+                  "image"
+                ],
+                "output": [
+                  "text"
+                ]
+              },
+              "limit": {
+                "context": 1000000,
+                "output": 384000
+              },
+              "compatibility": {
+                "reasoningField": "reasoning_content"
+              }
+            },
+            "muse-ember-1.1": {
               "capabilities": {
                 "tools": true,
                 "input": [
@@ -603,9 +660,94 @@ data:
               "limit": {
                 "context": 1048576,
                 "output": 270000
+              }
+            },
+            "glm-5.3-fast": {
+              "capabilities": {
+                "tools": true,
+                "input": [
+                  "text"
+                ],
+                "output": [
+                  "text"
+                ]
+              },
+              "limit": {
+                "context": 1000000,
+                "output": 131072
               },
               "compatibility": {
                 "reasoningField": "reasoning_content"
+              }
+            },
+            "kimi-k3.1-pro-fast": {
+              "capabilities": {
+                "tools": true,
+                "input": [
+                  "text",
+                  "image"
+                ],
+                "output": [
+                  "text"
+                ]
+              },
+              "limit": {
+                "context": 1048576,
+                "output": 1048576
+              },
+              "compatibility": {
+                "reasoningField": "reasoning_content"
+              }
+            },
+            "kimi-k3.2-flash": {
+              "capabilities": {
+                "tools": true,
+                "input": [
+                  "text",
+                  "image"
+                ],
+                "output": [
+                  "text"
+                ]
+              },
+              "limit": {
+                "context": 1048576,
+                "output": 1048576
+              },
+              "compatibility": {
+                "reasoningField": "reasoning_content"
+              }
+            },
+            "subq-savant-1.4": {
+              "capabilities": {
+                "tools": true,
+                "input": [
+                  "text",
+                  "image"
+                ],
+                "output": [
+                  "text"
+                ]
+              },
+              "limit": {
+                "context": 4194304,
+                "output": 4194304
+              }
+            },
+            "subq-savant-1.5": {
+              "capabilities": {
+                "tools": true,
+                "input": [
+                  "text",
+                  "image"
+                ],
+                "output": [
+                  "text"
+                ]
+              },
+              "limit": {
+                "context": 4194304,
+                "output": 4194304
               }
             }
           }

@@ -1,0 +1,26 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: glm-5.4-agnes
+spec:
+  modelName: glm-5.4
+  proxyRef: litellm
+  params:
+    model: openai/glm-5.4
+    apiBase: https://opencode.ai/zen/go/v1
+    apiKey: os.environ/OPENCODE_AGNES_API_KEY
+    additional:
+      # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
+      # purposes, no max_budget set (would block requests)
+      # Vision includes PDF input (same price as glm-5.3).
+      input_cost_per_token: 0.0000014
+      output_cost_per_token: 0.0000044
+      cache_read_input_token_cost: 0.00000026
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true

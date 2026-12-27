@@ -225,7 +225,10 @@ spec:
     # (hy4-flash-free, beam-free) was retired upstream — hy4-flash-free now 400s
     # with "isn't included in OpenCode Go" and beam-free with "deprecated, use
     # beam-contributor" — so the chain ended in two 400s and every failover
-    # paged LiteLLMFallbackChainExhausted.
+    # paged LiteLLMFallbackChainExhausted. The last two free groups
+    # (subq-savant-1.4-free, muse-ember-1.1-free) met the same fate: upstream
+    # dropped the IDs, every call 400'd and was silently served by this net at
+    # paid rates; removed 2026-12-27.
     default_fallbacks:
       - dsv41f
     # Embeddings, rerank and decisions are not chat and must never fall back
@@ -264,6 +267,8 @@ spec:
       - jev-1.14: []
       - gemini-decision-1: []
       - gpt-6-luna-decision: []
+      - jev-1.16: []
+      - gemini-decision-2: []
   litellmSettings:
     # Semantic MCP tool filter: for /v1/responses and /v1/chat/completions
     # requests carrying MCP tools, narrow the per-request tool list to the

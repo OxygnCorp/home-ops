@@ -78,11 +78,29 @@ resources:
   - ./qwen4-max-agnes.yaml
   - ./step-5.yaml
   - ./step-5-agnes.yaml
-  # Free tier (no training; both region-limited)
-  - ./subq-savant-1.4-free.yaml
-  - ./subq-savant-1.4-free-agnes.yaml
-  - ./muse-ember-1.1-free.yaml
-  - ./muse-ember-1.1-free-agnes.yaml
+  # Added 2026-12-27 from the OpenCode Go catalog. The free tier
+  # (subq-savant-1.4-free, muse-ember-1.1-free) was dropped upstream
+  # (requests to those IDs now 400) and is removed — see litellm/app/README.md.
+  - ./hy4-flash.yaml
+  - ./hy4-flash-agnes.yaml
+  - ./glm-5.4.yaml
+  - ./glm-5.4-agnes.yaml
+  - ./minimax-m4.yaml
+  - ./minimax-m4-agnes.yaml
+  - ./deepseek-v4.1-flash-fast.yaml
+  - ./deepseek-v4.1-flash-fast-agnes.yaml
+  - ./muse-ember-1.1.yaml
+  - ./muse-ember-1.1-agnes.yaml
+  - ./glm-5.3-fast.yaml
+  - ./glm-5.3-fast-agnes.yaml
+  - ./kimi-k3.1-pro-fast.yaml
+  - ./kimi-k3.1-pro-fast-agnes.yaml
+  - ./kimi-k3.2-flash.yaml
+  - ./kimi-k3.2-flash-agnes.yaml
+  - ./subq-savant-1.4.yaml
+  - ./subq-savant-1.4-agnes.yaml
+  - ./subq-savant-1.5.yaml
+  - ./subq-savant-1.5-agnes.yaml
   # Remote embeddings (direct-call only; local qwen3-embedding-0.6b is local-only)
   - ./qwen3-embedding-8b.yaml
   - ./qwen3-embedding-8b-agnes.yaml
@@ -97,3 +115,8 @@ resources:
   - ./gemini-decision-1-agnes.yaml
   - ./gpt-6-luna-decision.yaml
   - ./gpt-6-luna-decision-agnes.yaml
+  # Added 2026-12-27 from the OpenCode Go catalog
+  - ./jev-1.16.yaml
+  - ./jev-1.16-agnes.yaml
+  - ./gemini-decision-2.yaml
+  - ./gemini-decision-2-agnes.yaml

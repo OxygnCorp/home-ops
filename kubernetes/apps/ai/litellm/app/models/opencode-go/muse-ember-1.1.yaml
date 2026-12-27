@@ -1,0 +1,29 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: muse-ember-1.1
+spec:
+  modelName: muse-ember-1.1
+  proxyRef: litellm
+  params:
+    # Responses-API-only upstream (recommended_api: responses): OpenCode Go
+    # serves this model on /v1/responses. With info.mode: responses the
+    # pinned LiteLLM 1.110.4 bridges /v1/chat/completions → /v1/responses,
+    # so chat clients work unchanged. Region-limited upstream.
+    model: openai/muse-ember-1.1
+    apiBase: https://opencode.ai/inference/go/openai/v1
+    apiKey: os.environ/OPENCODE_MATT_API_KEY
+    additional:
+      # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
+      # purposes, no max_budget set (would block requests)
+      input_cost_per_token: 0.00000007
+      output_cost_per_token: 0.00000035
+      cache_read_input_token_cost: 0.000000002
+  info:
+    mode: responses
+    maxInputTokens: 1048576
+    maxOutputTokens: 270000
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: false

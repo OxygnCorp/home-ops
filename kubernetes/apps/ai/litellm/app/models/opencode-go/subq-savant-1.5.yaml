@@ -1,0 +1,29 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: subq-savant-1.5
+spec:
+  modelName: subq-savant-1.5
+  proxyRef: litellm
+  params:
+    # Responses-API-only upstream (recommended_api: responses): OpenCode Go
+    # serves this model on /v1/responses. With info.mode: responses the
+    # pinned LiteLLM 1.110.4 bridges /v1/chat/completions → /v1/responses,
+    # so chat clients work unchanged. Region-limited upstream.
+    model: openai/subq-savant-1.5
+    apiBase: https://opencode.ai/inference/go/openai/v1
+    apiKey: os.environ/OPENCODE_MATT_API_KEY
+    additional:
+      # Real upstream pricing (USD/M ÷ 1M) — subscription only, tracking
+      # purposes, no max_budget set (would block requests)
+      input_cost_per_token: 0.0000001
+      output_cost_per_token: 0.0000005
+      cache_read_input_token_cost: 0.00000001
+  info:
+    mode: responses
+    maxInputTokens: 4194304
+    maxOutputTokens: 4194304
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
