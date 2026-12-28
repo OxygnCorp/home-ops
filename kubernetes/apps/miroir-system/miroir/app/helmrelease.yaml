@@ -10,8 +10,16 @@ spec:
     name: miroir
   interval: 1h
   install:
+    # chart ships MiroirVolume/MiroirNode CRDs whose schema must track the
+    # chart version: Helm never upgrades its crds/ dir on its own. The
+    # 0.12.17 controller writes spec.drbd.derivedSecret and MiroirNode
+    # status.drbdKeyID, which the old CRD schema prunes (and rejects on
+    # new-volume creation) — the peer-secret fix needs Flux to apply the
+    # new CRDs with the upgrade. Same policy below, as snapshot-controller.
+    crds: CreateReplace
     timeout: 15m
   upgrade:
+    crds: CreateReplace
     timeout: 15m
   values:
     # keep well above the longest planned reboot/upgrade window (rolling Talos upgrades span hours incl. resyncs)
