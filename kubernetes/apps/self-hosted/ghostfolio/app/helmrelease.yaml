@@ -59,7 +59,7 @@ spec:
           app:
             image:
               repository: docker.io/ghostfolio/ghostfolio
-              tag: 3.110.0@sha256:a5ca107a8368f773ed7523231bb6c22597e594f7d1c25650596cb2679126cd7d
+              tag: 3.110.1@sha256:701d6a72eae71960f340da9af250f792eee19dcd8b0397e6977ca899de5e29e3
               pullPolicy: IfNotPresent
             env:
               NODE_ENV: production
