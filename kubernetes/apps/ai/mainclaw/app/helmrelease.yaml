@@ -233,7 +233,7 @@ spec:
           install-tools:
             image:
               repository: ghcr.io/openclaw/openclaw
-              tag: 2026.12.25@sha256:2bff523f847331eff41c8ab54d73fe4d98e6acd63047e9ece31dc2eab06e7eba
+              tag: 2026.12.27@sha256:d79d3e568b873ffb5980f8938b0eb21cd9082bde30104c8d057a6143971e8033
             env:
               HOME: /home/node
               PATH: /home/node/.local/bin:/home/node/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -256,7 +256,7 @@ spec:
           app:
             image:
               repository: ghcr.io/openclaw/openclaw
-              tag: 2026.12.25@sha256:2bff523f847331eff41c8ab54d73fe4d98e6acd63047e9ece31dc2eab06e7eba
+              tag: 2026.12.27@sha256:d79d3e568b873ffb5980f8938b0eb21cd9082bde30104c8d057a6143971e8033
             # The gateway does not listen on 18789 until the doctor phase
             # and gateway bootstrap have completed (~2-3 min warm boot, with
             # margin for a cold boot from a restored PVC); keep the pod
