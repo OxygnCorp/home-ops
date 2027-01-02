@@ -51,7 +51,7 @@ spec:
   proxyRef: litellm
   transport: http
   workload:
-    image: ghcr.io/sirkirby/unifi-network-mcp:0.67.0@sha256:27de574c79ed7c4488c0677f2d122e409b3deafdd1838100ac1510e8a285603d
+    image: ghcr.io/sirkirby/unifi-network-mcp:0.67.1@sha256:be42c4f3341c2df739efcd0b61346061d857225013300aa40d3f27768be7c1fb
     port: 3000
     env:
       - name: UNIFI_NETWORK_HOST
