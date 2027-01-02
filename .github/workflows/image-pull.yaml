@@ -43,7 +43,7 @@ jobs:
         uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
           # renovate: datasource=github-releases depName=jdx/mise
-          version: v2026.12.21
+          version: v2027.1.0
           # Sole cache writer of this workflow (`pull` uses install: false
           # and never saves). The explicit shared cache_key lets `pull` and
           # this job restore the mise binary, its signed SHASUMS and the
@@ -121,7 +121,7 @@ jobs:
         uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
           # renovate: datasource=github-releases depName=jdx/mise
-          version: v2026.12.21
+          version: v2027.1.0
           # With `install: false` this job never saves the cache (mise-action
           # only saves when install runs), so it relies on the shared key
           # written by the `extract` job: a warm restore serves the mise
